@@ -3639,7 +3639,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup"].forEach(method => {
         client[method] = function(...args) {
           fetch(GAS_EXEC_URL, {
             method: "POST",
@@ -3754,6 +3754,8 @@
       activeTab: localStorage.getItem("nv_active_tab") || "review",
       groups: [],
       groupMap: {},
+      groupByKey: {},
+      groupsByRoot: {},
       charToGroup: {},
       charMatches: {},
       starChars: new Set(),
@@ -4581,12 +4583,18 @@
       if (data.groups) {
         appState.groups = data.groups;
         appState.groupMap = {};
+        appState.groupByKey = {};
+        appState.groupsByRoot = {};
         appState.charToGroup = {};
         appState.charMatches = {};
         for (let i = 0; i < data.groups.length; i++) {
           const g = data.groups[i];
           g.indexNum = i + 1;
-          appState.groupMap[g.root] = g;
+          g.groupKey = g.groupKey || (g.root + "_" + (g.startRow || g.indexNum));
+          if (!appState.groupMap[g.root]) appState.groupMap[g.root] = g;
+          appState.groupByKey[g.groupKey] = g;
+          if (!appState.groupsByRoot[g.root]) appState.groupsByRoot[g.root] = [];
+          appState.groupsByRoot[g.root].push(g);
           for (const row of g.rows) {
             for (const ch of row.chars) {
               if (!appState.charToGroup[ch]) appState.charToGroup[ch] = g.root;
@@ -4594,6 +4602,7 @@
               if (!appState.charMatches[ch].some(m => m.rowNum === row.rowNum)) {
                 appState.charMatches[ch].push({
                   root: g.root,
+                  groupKey: g.groupKey,
                   rowNum: row.rowNum,
                   display: row.display,
                   pinyin: row.pinyin || "",
@@ -5033,16 +5042,18 @@
         const list = appState.charMatches[ch] || [];
         if (list.length) {
           for (const m of list) {
-            if (!seen.has(m.root) && appState.groupMap[m.root]) {
-              seen.add(m.root);
-              matched.push(appState.groupMap[m.root]);
+            const g = (m.groupKey && appState.groupByKey[m.groupKey]) || appState.groupMap[m.root];
+            if (g && !seen.has(g.groupKey)) {
+              seen.add(g.groupKey);
+              matched.push(g);
             }
           }
         } else {
           const root = appState.charToGroup[ch];
-          if (root && !seen.has(root) && appState.groupMap[root]) {
-            seen.add(root);
-            matched.push(appState.groupMap[root]);
+          const g = root ? appState.groupMap[root] : null;
+          if (g && !seen.has(g.groupKey)) {
+            seen.add(g.groupKey);
+            matched.push(g);
           }
         }
       }
@@ -5055,15 +5066,20 @@
 
     function buildSeriesSectionHtml(g, hlSet) {
       const countTxt = g.passCount > 0 ? `${g.nonPassCount}·${g.passCount}` : `${g.nonPassCount}`;
+      const isSplit = (g.splitCount || 1) > 1;
+      const splitBtn = isSplit
+        ? `<button class="nv-btn-plain nv-btn-sm" style="background:var(--nv-accent-tint);color:var(--nv-accent);" onclick="confirmMergeSplitGroup(event, '${esc(g.root).replace(/'/g, "\\'")}')">분리됨 ${g.splitIndex}/${g.splitCount} · 합치기</button>`
+        : "";
       const fillAction = g.emptyCount > 0
         ? `<button class="nv-btn-plain" style="color:var(--nv-accent);" onclick="analyzeSeriesGroup('${esc(g.root)}', this)">${SVG_BOLT}<span>미분석 ${g.emptyCount}자</span></button>`
         : `<span style="font-size:12px;color:var(--nv-label-tertiary);">${(!appState.showPass && g.passCount > 0) ? `PASS ${g.passCount} 숨김` : "완료"}</span>`;
 
       return `
-        <section class="nv-series-section" data-root="${esc(g.root)}">
+        <section class="nv-series-section" data-root="${esc(g.root)}" data-groupkey="${esc(g.groupKey)}">
           <div class="nv-series-header">
             <span class="nv-series-root nv-zh-simp">${esc(g.root)}</span>
             <span class="nv-series-count nv-num">${countTxt}자</span>
+            ${splitBtn}
             <div class="nv-series-header-actions">
               <button class="nv-btn-plain nv-sec-toggle-btn" onclick="toggleSectionRows(this)">${SVG_CHEV_DOWN}<span>펼치기</span></button>
               ${fillAction}
@@ -5452,9 +5468,11 @@
       const best = found.sec;
       if (!best) return hide();
 
+      const gKey = best.getAttribute("data-groupkey");
       const root = best.getAttribute("data-root");
-      const g = root ? appState.groupMap[root] : null;
+      const g = (gKey && appState.groupByKey[gKey]) || (root ? appState.groupMap[root] : null);
       if (!g) return hide();
+      const stripKey = g.groupKey || root;
 
       // 항상 헤더(또는 시트 본문) 바로 아래, 같은 가로 폭에 고정 → 중앙에 뜨지 않음
       const sp = (k, v) => strip.style.setProperty(k, v, "important");
@@ -5464,8 +5482,8 @@
       sp("right", "auto");
       sp("z-index", inSheet ? "400" : "115"); // 시트(300) 뒤에 숨지 않게
 
-      if (strip.getAttribute("data-root") !== root) {
-        strip.setAttribute("data-root", root);
+      if (strip.getAttribute("data-root") !== stripKey) {
+        strip.setAttribute("data-root", stripKey);
         const chars = g.rows.filter(r => !r.isPass || appState.showPass).map(r =>
           r.isStar ? `<span class="nv-series-star-char">${esc(r.simp)}</span>` : esc(r.simp)
         ).join(" ");
@@ -5513,6 +5531,50 @@
         .webAppFillGroup(appState.secretKey, rootChar);
     }
 
+    function confirmMergeSplitGroup(evt, rootChar) {
+      if (evt) evt.stopPropagation();
+      const chunks = appState.groupsByRoot[rootChar] || [];
+      if (chunks.length < 2) {
+        showBanner(`[${rootChar}] 분리된 그룹이 없습니다.`);
+        return;
+      }
+
+      const seenSimp = new Set();
+      const dupSimp = [];
+      const lines = chunks.map((g, idx) => {
+        const chars = g.rows.map(r => {
+          if (seenSimp.has(r.simp) && !dupSimp.includes(r.simp)) dupSimp.push(r.simp);
+          seenSimp.add(r.simp);
+          return r.display;
+        });
+        const preview = chars.slice(0, 12).join("·") + (chars.length > 12 ? ` 외 ${chars.length - 12}자` : "");
+        return `${idx + 1}번 덩어리 (${g.startRow || "?"}행, ${g.rows.length}자): ${preview}`;
+      });
+
+      const dupNote = dupSimp.length
+        ? `\n\n※ 중복 한자 ${dupSimp.length}개(${dupSimp.slice(0, 8).join(", ")}${dupSimp.length > 8 ? "…" : ""})는 학습 내용과 북마크를 합쳐 1개로 정리합니다.`
+        : "";
+
+      const msg = `떨어져 있는 [${rootChar}] 해성계 ${chunks.length}개를 하나로 합치고 병음순으로 재정렬할까요?\n\n${lines.join("\n")}${dupNote}`;
+      if (!confirm(msg)) return;
+
+      setBusyState(true);
+      showBanner(`[${rootChar}] 그룹 합치는 중…`);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          renderCurrentPage(true);
+          const extra = (res && res.dedupedCount > 0) ? ` (중복 ${res.dedupedCount}자 통합)` : "";
+          showBanner(`[${rootChar}] 해성계 통합·재정렬 완료${extra}`, { duration: 3200 });
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("합치기 오류: " + (err && err.message || err));
+        })
+        .webAppMergeSplitGroup(appState.secretKey, rootChar);
+    }
+
     /* Ambiguous Series Sheet */
     function resolveSeriesChoices(chars, cb) {
       const ambiguous = chars.filter(ch => (appState.charMatches[ch] || []).length >= 2);
@@ -5527,18 +5589,30 @@
         return `
           <div class="nv-choice-group">
             <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 한자가 ${list.length}개 해성계에 있습니다</div>
-            ${list.map((m, idx) => `
+            ${list.map((m, idx) => {
+              const g = (m.groupKey && appState.groupByKey[m.groupKey]) || appState.groupMap[m.root];
+              const gRows = g && Array.isArray(g.rows) ? g.rows : [];
+              const visibleRows = gRows.filter(r => !r.isPass);
+              const previewSrc = visibleRows.length ? visibleRows : gRows;
+              const previewChars = previewSrc.slice(0, 10).map(r => r.display).join(" · ") + (previewSrc.length > 10 ? ` 외 ${previewSrc.length - 10}자` : "");
+              const countLabel = g ? `${g.nonPassCount}${g.passCount > 0 ? "·" + g.passCount : ""}자` : "";
+              const splitTag = (g && g.splitCount > 1) ? ` <span class="nv-match-tag">${g.splitIndex}/${g.splitCount}</span>` : "";
+              return `
               <button class="nv-choice-opt ${idx === 0 ? "is-selected" : ""}" onclick="pickSeriesChoice('${esc(ch)}', ${m.rowNum}, this)">
-                <span class="nv-zh-simp" style="font-size:20px;font-weight:700;width:28px;text-align:center;">${esc(m.root)}</span>
+                <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(m.root)}</span>
                 <div style="flex:1;min-width:0;">
-                  <div style="font-size:14px;font-weight:600;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:600;">
                     <span class="nv-zh-simp">${esc(m.display)}</span>
-                    <span class="nv-pinyin" style="color:var(--nv-label-secondary);margin-left:6px;font-size:12.5px;">${esc(m.pinyin || "-")}</span>
+                    <span class="nv-pinyin" style="color:var(--nv-label-secondary);font-size:12.5px;">${esc(m.pinyin || "-")}</span>
+                    ${countLabel ? `<span class="nv-num" style="font-size:11.5px;color:var(--nv-label-tertiary);font-weight:500;">(${esc(countLabel)})</span>` : ""}
+                    ${splitTag}
                   </div>
-                  <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.meaning || "미분석")}</div>
+                  <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${esc(m.meaning || "미분석")}</div>
+                  ${previewChars ? `<div class="nv-zh-simp" style="font-size:12px;color:var(--nv-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;">구성: ${esc(previewChars)}</div>` : ""}
                 </div>
               </button>
-            `).join("")}
+            `;
+            }).join("")}
           </div>
         `;
       }).join("");
@@ -6040,12 +6114,12 @@
       }
     }
 
-    function findIndexItemByRoot(root) {
+    function findIndexItemByRoot(groupKey) {
       const box = document.getElementById("allSeriesContainer");
-      if (!box || !root) return null;
+      if (!box || !groupKey) return null;
       const items = box.querySelectorAll(".nv-series-index-item");
       for (const it of items) {
-        if (it.getAttribute("data-root") === root) return it;
+        if ((it.getAttribute("data-groupkey") || it.getAttribute("data-root")) === groupKey) return it;
       }
       return null;
     }
@@ -6070,7 +6144,7 @@
      */
     function collapseWithAnchor(mutator, clickedRoot) {
       const dom = getDominantIndexItem();
-      const domRoot = dom ? dom.getAttribute("data-root") : null;
+      const domRoot = dom ? (dom.getAttribute("data-groupkey") || dom.getAttribute("data-root")) : null;
       const beforeTop = dom ? dom.getBoundingClientRect().top : 0;
 
       document.body.classList.add("nv-no-anim");
@@ -6099,8 +6173,8 @@
       syncScrollChrome();
     }
 
-    function resetGroupRowStates(root) {
-      const grp = root ? appState.groupMap[root] : null;
+    function resetGroupRowStates(groupKey) {
+      const grp = groupKey ? (appState.groupByKey[groupKey] || appState.groupMap[groupKey]) : null;
       if (!grp || !Array.isArray(grp.rows)) return;
       grp.rows.forEach(r => {
         const rowId = `row_${r.rowNum}`;
@@ -6110,12 +6184,12 @@
       });
     }
 
-    function closeIndexItemDom(item, root) {
+    function closeIndexItemDom(item, groupKey) {
       const disc = item.querySelector(".nv-disclosure");
       const chev = item.querySelector(".nv-chevron");
       const slot = item.querySelector(".nv-index-slot");
-      appState.openRoots.delete(root);
-      resetGroupRowStates(root);
+      appState.openRoots.delete(groupKey);
+      resetGroupRowStates(groupKey);
       item.classList.remove("is-open");
       disc?.classList.remove("is-open");
       chev?.classList.remove("is-open");
@@ -6134,8 +6208,8 @@
         appState.openWordRowIds.clear();
         appState.openPreviewIds.clear();
         box.querySelectorAll(".nv-series-index-item").forEach(item => {
-          const root = item.getAttribute("data-root");
-          closeIndexItemDom(item, root);
+          const gKey = item.getAttribute("data-groupkey") || item.getAttribute("data-root");
+          closeIndexItemDom(item, gKey);
         });
       }, undefined);
       refreshSeriesStrip();
@@ -6145,6 +6219,9 @@
       const statusText = g.emptyCount > 0
         ? `<span style="font-size:12px;font-weight:700;color:var(--nv-accent);">미분석 ${g.emptyCount}자</span>`
         : `<span style="font-size:12px;color:var(--nv-label-tertiary);">${(!appState.showPass && g.passCount > 0) ? `PASS ${g.passCount} 숨김` : "전체 항목"}</span>`;
+      const splitBtn = (g.splitCount || 1) > 1
+        ? `<button class="nv-btn-plain" style="color:var(--nv-accent);" onclick="confirmMergeSplitGroup(event, '${esc(g.root).replace(/'/g, "\\'")}')">분리됨 ${g.splitIndex}/${g.splitCount} · 합치기</button>`
+        : "";
       const fillBtn = g.emptyCount > 0
         ? `<button class="nv-btn-plain" onclick="analyzeSeriesGroup('${esc(g.root)}', this)">${SVG_BOLT}<span>일괄 분석</span></button>`
         : "";
@@ -6153,6 +6230,7 @@
           <div class="nv-series-subbar ${g.emptyCount > 0 ? "has-pending" : ""}">
             ${statusText}
             <div style="display:inline-flex;align-items:center;gap:6px;">
+              ${splitBtn}
               <button class="nv-btn-plain nv-sec-toggle-btn" onclick="toggleSectionRows(this)">${SVG_CHEV_DOWN}<span>펼치기</span></button>
               ${fillBtn}
             </div>
@@ -6162,7 +6240,7 @@
       `;
     }
 
-    function toggleIndexItem(root, btnEl) {
+    function toggleIndexItem(groupKey, btnEl) {
       const item = btnEl ? btnEl.closest(".nv-series-index-item") : null;
       const disc = item ? item.querySelector(".nv-disclosure") : null;
       const chev = item ? item.querySelector(".nv-chevron") : null;
@@ -6172,11 +6250,11 @@
       const isOpen = disc.classList.contains("is-open");
       if (isOpen) {
         // 접기: 즉시 최종 상태로 만들고 스크롤 위치 보정
-        collapseWithAnchor(() => closeIndexItemDom(item, root), root);
+        collapseWithAnchor(() => closeIndexItemDom(item, groupKey), groupKey);
         refreshSeriesStrip();
       } else {
-        appState.openRoots.add(root);
-        const g = appState.groupMap[root];
+        appState.openRoots.add(groupKey);
+        const g = appState.groupByKey[groupKey] || appState.groupMap[groupKey];
         const q = (document.getElementById("allSearchInput")?.value || "").trim();
         if (q) saveRecentQuery(q);
         if (g) {
@@ -6248,7 +6326,7 @@
       const autoExpand = ql.length > 0 && matches.length <= 3;
 
       box.innerHTML = `<div class="nv-series-index-list">` + matches.map(({ g, rootHit, hitMap, hitEntries }) => {
-        const isOpen = autoExpand || appState.openRoots.has(g.root);
+        const isOpen = autoExpand || appState.openRoots.has(g.groupKey);
         const countStr = g.passCount > 0 ? `${g.nonPassCount}·${g.passCount}` : `${g.nonPassCount}`;
         const charLine = g.rows.filter(r => !r.isPass || (ql && hitMap.has(r.rowNum))).map(r => {
           const isHit = ql && hitMap.has(r.rowNum);
@@ -6271,13 +6349,19 @@
           if (lines.length) reasonHtml = `<div class="nv-match-reasons">${lines.join("")}</div>`;
         }
 
+        const isSplit = (g.splitCount || 1) > 1;
+        const splitPillHtml = isSplit
+          ? `<span class="nv-match-tag" style="cursor:pointer;" onclick="confirmMergeSplitGroup(event, '${esc(g.root).replace(/'/g, "\\'")}')">분리됨 ${g.splitIndex}/${g.splitCount} · 합치기</span>`
+          : "";
+
         return `
-          <div class="nv-series-index-item nv-series-section ${isOpen ? "is-open" : ""}" data-root="${esc(g.root)}">
-            <button class="nv-series-index-btn" onclick="toggleIndexItem('${esc(g.root)}', this)">
+          <div class="nv-series-index-item nv-series-section ${isOpen ? "is-open" : ""}" data-root="${esc(g.root)}" data-groupkey="${esc(g.groupKey)}">
+            <button class="nv-series-index-btn" onclick="toggleIndexItem('${esc(g.groupKey)}', this)">
               <div class="nv-index-top">
                 <div class="nv-index-title-group">
                   <span class="nv-index-root nv-zh-simp">${esc(g.root)}</span>
                   <span class="nv-index-count nv-num">${countStr}자</span>
+                  ${splitPillHtml}
                 </div>
                 <div class="nv-index-right">
                   <span class="nv-index-pos nv-num">${g.origIdx || g.indexNum}/${totalGroups}</span>
@@ -6566,9 +6650,9 @@
     }
 
     function isCharInGroup(root, ch) {
-      const grp = root ? appState.groupMap[root] : null;
-      if (!grp || !ch || !Array.isArray(grp.rows)) return false;
-      return grp.rows.some(r => r.simp === ch || (Array.isArray(r.chars) && r.chars.includes(ch)));
+      const list = root ? (appState.groupsByRoot[root] || (appState.groupMap[root] ? [appState.groupMap[root]] : [])) : [];
+      if (!list.length || !ch) return false;
+      return list.some(grp => Array.isArray(grp.rows) && grp.rows.some(r => r.simp === ch || (Array.isArray(r.chars) && r.chars.includes(ch))));
     }
 
     function setReanalysisBusy(busy) {
@@ -6588,8 +6672,13 @@
       const candidates = Array.isArray(result?.suggestedGroups) ? result.suggestedGroups : [];
       const escRoot = esc(target.root).replace(/'/g, "\\'");
       const escChar = esc(target.char).replace(/'/g, "\\'");
+      const seenOptRoots = new Set();
       const groupOptionsHtml = appState.groups
-        .filter(g => g.root !== target.root)
+        .filter(g => {
+          if (g.root === target.root || seenOptRoots.has(g.root)) return false;
+          seenOptRoots.add(g.root);
+          return true;
+        })
         .map(g => `<option value="${esc(g.root)}">${esc(g.root)}${isCharInGroup(g.root, target.char) ? " (이미 등록됨)" : ""}</option>`)
         .join("");
 
