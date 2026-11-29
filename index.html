@@ -11,7 +11,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" id="metaThemeColor" content="#F2F2F7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" id="metaStatusBarStyle" content="black-translucent"" />
+  <meta name="apple-mobile-web-app-status-bar-style" id="metaStatusBarStyle" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="谐声系" />
   <title>谐声系</title>
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js" defer></script>
@@ -302,6 +302,21 @@
     .nv-toast.is-visible {
       opacity: 1;
       transform: translateX(-50%) translateY(0) scale(1);
+    }
+    .nv-toast.has-action {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nv-toast-action {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--nv-accent-tint);
+      color: var(--nv-accent);
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
     }
 
     /* Auth Gate */
@@ -1197,6 +1212,24 @@
     }
     .nv-char-swipe-btn:active {
       opacity: 0.82;
+    }
+    .nv-char-desktop-reanalyze {
+      display: none;
+      width: 26px;
+      height: 26px;
+      color: var(--nv-system-orange);
+      opacity: 0;
+      transition: opacity var(--nv-dur-fast) var(--nv-ease-std),
+                  background-color var(--nv-dur-fast) var(--nv-ease-std);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .nv-char-desktop-reanalyze {
+        display: inline-flex;
+      }
+      .nv-char-row:hover .nv-char-desktop-reanalyze,
+      .nv-char-desktop-reanalyze:focus-visible {
+        opacity: 1;
+      }
     }
 
     .nv-char-row-top {
@@ -2880,6 +2913,13 @@
       </span>
       <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
     </button>
+    <button id="menuUnanalyzedToggle" class="nv-popover-item" role="menuitem" onclick="toggleUnanalyzedFilter()">
+      <span style="display:inline-flex;align-items:center;gap:10px;">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>전체표 미분석만 보기</span>
+      </span>
+      <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
     <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); syncFromServer()">
       <span style="display:inline-flex;align-items:center;gap:10px;">
         <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
@@ -3062,6 +3102,9 @@
                     <span><kbd class="nv-kbd-cap">Space</kbd> 해설</span>
                     <span><kbd class="nv-kbd-cap">1–9</kbd> 한자</span>
                     <span><kbd class="nv-kbd-cap">0</kbd> 전체</span>
+                    <span><kbd class="nv-kbd-cap">Enter</kbd> 마침</span>
+                    <span><kbd class="nv-kbd-cap">S</kbd> 발음</span>
+                    <span><kbd class="nv-kbd-cap">B</kbd> 북마크</span>
                     <span><kbd class="nv-kbd-cap">P</kbd> PASS</span>
                   </div>
                 </div>
@@ -3156,7 +3199,7 @@
             <div id="allSearchBar" class="nv-search-bar">
               <div class="nv-search-field-wrap">
                 <svg class="nv-search-leading-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input id="allSearchInput" class="nv-search-input nv-zh-simp" type="search" placeholder="검색" oninput="handleSearchInput()" />
+                <input id="allSearchInput" class="nv-search-input nv-zh-simp" type="search" placeholder="검색" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){saveRecentQuery(this.value);}" />
                 <button id="allSearchClearBtn" class="nv-search-clear" onclick="clearSearchQuery()" aria-label="검색어 지우기">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.71 12.29a1 1 0 0 1-1.42 1.42L12 13.41l-2.29 2.3a1 1 0 0 1-1.42-1.42L10.59 12l-2.3-2.29a1 1 0 0 1 1.42-1.42L12 10.59l2.29-2.3a1 1 0 0 1 1.42 1.42L13.41 12l2.3 2.29z"/></svg>
                 </button>
@@ -3564,6 +3607,9 @@
           <div class="nv-kbd-row"><span>해설 열기/닫기</span><kbd class="nv-kbd-cap">Space</kbd></div>
           <div class="nv-kbd-row"><span>대상 한자 선택</span><kbd class="nv-kbd-cap">1–9</kbd></div>
           <div class="nv-kbd-row"><span>전체 한자 보기</span><kbd class="nv-kbd-cap">0</kbd></div>
+          <div class="nv-kbd-row"><span>복습 마침</span><kbd class="nv-kbd-cap">Enter</kbd></div>
+          <div class="nv-kbd-row"><span>예문 발음 듣기</span><kbd class="nv-kbd-cap">S</kbd></div>
+          <div class="nv-kbd-row"><span>예문 북마크</span><kbd class="nv-kbd-cap">B</kbd></div>
           <div class="nv-kbd-row"><span>PASS 표시 전환</span><kbd class="nv-kbd-cap">P</kbd></div>
           <div class="nv-kbd-row"><span>단축키 안내</span><kbd class="nv-kbd-cap">?</kbd></div>
         </div>
@@ -3718,6 +3764,7 @@
       strokeAuto: localStorage.getItem("nv_stroke_auto") === "1",
       tileCompact: localStorage.getItem("nv_tile_compact") === "1",
       starredOnly: false,
+      unanalyzedOnly: false,
       openRoots: new Set(),
       openRowDetailIds: new Set(),
       openWordRowIds: new Set(),
@@ -4342,13 +4389,33 @@
 
     /* Core Utilities & Data Sync */
     let toastTimer = null;
-    function showBanner(msg) {
+    function showBanner(msg, opts) {
       const el = document.getElementById("toastBanner");
       if (!el) return;
-      el.textContent = msg;
-      el.classList.add("is-visible");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("is-visible"), 2400);
+      if (opts && opts.actionLabel && typeof opts.onAction === "function") {
+        el.innerHTML = "";
+        const span = document.createElement("span");
+        span.textContent = msg;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "nv-toast-action";
+        btn.textContent = opts.actionLabel;
+        btn.onclick = () => {
+          clearTimeout(toastTimer);
+          el.classList.remove("is-visible", "has-action");
+          opts.onAction();
+        };
+        el.appendChild(span);
+        el.appendChild(btn);
+        el.classList.add("has-action", "is-visible");
+        toastTimer = setTimeout(() => el.classList.remove("is-visible", "has-action"), opts.duration || 3200);
+      } else {
+        el.classList.remove("has-action");
+        el.textContent = msg;
+        el.classList.add("is-visible");
+        toastTimer = setTimeout(() => el.classList.remove("is-visible"), (opts && opts.duration) || 2400);
+      }
     }
 
     function setBusyState(busy) {
@@ -4454,6 +4521,7 @@
     }
 
     function syncFromServer() {
+      flushPendingReviewCommit();
       showBanner("시트 동기화 중…");
       fetchInitData(false);
     }
@@ -4650,6 +4718,9 @@
       if (!keepNotesOpen) {
         appState.reviewShowNotes = !item.isNoExample && withinAutoExpand(item.transTime);
       }
+      if (!appState.reviewSelectedChar && Array.isArray(item.chars) && item.chars.length === 1) {
+        appState.reviewSelectedChar = item.chars[0];
+      }
 
       if (counter) counter.textContent = `${appState.reviewIndex + 1} / ${list.length}`;
 
@@ -4752,11 +4823,53 @@
       refreshSeriesStrip();
     }
 
+    let pendingReviewCommit = null;
+
+    function flushPendingReviewCommit() {
+      if (!pendingReviewCommit) return;
+      const pending = pendingReviewCommit;
+      pendingReviewCommit = null;
+      clearTimeout(pending.timer);
+      google.script.run
+        .withFailureHandler(err => showBanner("저장 실패: " + err.message))
+        .webAppMarkReviewed(appState.secretKey, pending.qRow, true);
+    }
+
+    function undoCompleteReviewItem() {
+      if (!pendingReviewCommit) return;
+      const pending = pendingReviewCommit;
+      pendingReviewCommit = null;
+      clearTimeout(pending.timer);
+      if (!appState.queue.some(it => it.qRow === pending.qRow)) {
+        const insertAt = Math.max(0, Math.min(pending.origQueueIndex, appState.queue.length));
+        appState.queue.splice(insertAt, 0, pending.item);
+      }
+      appState.recent.forEach(it => {
+        if (it.qRow === pending.qRow) it.isReviewed = pending.wasReviewed;
+      });
+      appState.staleTabs.input = true;
+      appState.reviewIndex = pending.reviewIndexBefore;
+      appState.reviewSelectedChar = pending.selectedCharBefore;
+      const qLen = String(appState.queue.length);
+      document.getElementById("headerQueueCount") && (document.getElementById("headerQueueCount").textContent = qLen);
+      document.getElementById("sidebarQueuePill") && (document.getElementById("sidebarQueuePill").textContent = qLen);
+      document.getElementById("sideReviewBadge") && (document.getElementById("sideReviewBadge").textContent = qLen);
+      renderReviewPage();
+      renderMacSidebarQueue();
+      showBanner("복습 완료 취소됨");
+    }
+
     function completeReviewItem() {
       const list = getOrderedQueue();
       if (!list.length) return;
+      flushPendingReviewCommit();
       const item = list[appState.reviewIndex];
       const qRow = item.qRow;
+      const origQueueIndex = appState.queue.findIndex(it => it.qRow === qRow);
+      const recentMatch = appState.recent.find(it => it.qRow === qRow);
+      const wasReviewed = Boolean(recentMatch && recentMatch.isReviewed);
+      const reviewIndexBefore = appState.reviewIndex;
+      const selectedCharBefore = appState.reviewSelectedChar;
       const body = document.getElementById("reviewCardBody");
 
       const commit = () => {
@@ -4775,11 +4888,21 @@
           void body.offsetWidth;
           body.classList.add("nv-slide-next");
         }
-        showBanner("복습 완료됨");
-
-        google.script.run
-          .withFailureHandler(err => showBanner("저장 실패: " + err.message))
-          .webAppMarkReviewed(appState.secretKey, qRow, true);
+        const timer = setTimeout(() => flushPendingReviewCommit(), 3200);
+        pendingReviewCommit = {
+          qRow,
+          item,
+          origQueueIndex,
+          wasReviewed,
+          reviewIndexBefore,
+          selectedCharBefore,
+          timer
+        };
+        showBanner("복습 완료됨", {
+          actionLabel: "실행 취소",
+          duration: 3200,
+          onAction: undoCompleteReviewItem
+        });
       };
 
       if (body && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -5071,7 +5194,10 @@
                 <div class="nv-row-meta-right">
                   <div class="nv-row-pinyin nv-pinyin">${q ? markText(r.pinyin || "-", q) : esc(r.pinyin || "-")}</div>
                   ${r.hunum && r.hunum !== "-" ? `<div class="nv-row-hunum">${q ? markText(r.hunum, q) : esc(r.hunum)}</div>` : ""}
-                  <button class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;margin-top:3px;" data-bmid="ch_${r.rowNum}" onclick="toggleCharacterBookmark(event, ${r.rowNum})" title="한자 북마크" aria-label="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
+                  <div style="display:inline-flex;align-items:center;gap:2px;margin-top:3px;">
+                    <button type="button" class="nv-icon-btn nv-char-desktop-reanalyze" onclick="triggerCharacterSwipeReanalysis(event, this)" title="한자 재분석" aria-label="한자 재분석">${SVG_REFRESH}</button>
+                    <button class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="ch_${r.rowNum}" onclick="toggleCharacterBookmark(event, ${r.rowNum})" title="한자 북마크" aria-label="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
+                  </div>
                 </div>
               </div>
 
@@ -6005,6 +6131,7 @@
         appState.openRoots.add(root);
         const g = appState.groupMap[root];
         const q = (document.getElementById("allSearchInput")?.value || "").trim();
+        if (q) saveRecentQuery(q);
         if (g) {
           slot.innerHTML = buildIndexDetailHtml(g, q);
           syncSectionBulkLabel(item);
@@ -6015,6 +6142,17 @@
         refreshSeriesStrip();
         if (g) setTimeout(() => { if (disc.classList.contains("is-open")) attachStrokeObserver(slot); }, 220);
       }
+    }
+
+    function toggleUnanalyzedFilter() {
+      appState.unanalyzedOnly = !appState.unanalyzedOnly;
+      document.getElementById("menuUnanalyzedToggle")?.classList.toggle("is-checked", appState.unanalyzedOnly);
+      appState.staleTabs.all = true;
+      if (appState.activeTab === "all") {
+        appState.staleTabs.all = false;
+        renderAllSeries();
+      }
+      showBanner(appState.unanalyzedOnly ? "미분석 그룹만 표시" : "전체 그룹 표시");
     }
 
     function renderAllSeries() {
@@ -6030,6 +6168,7 @@
 
       for (const g of appState.groups) {
         if (appState.starredOnly && !g.rows.some(r => r.isStar)) continue;
+        if (appState.unanalyzedOnly && !(g.emptyCount > 0)) continue;
         let rootHit = false;
         const hitMap = new Map();
         const hitEntries = [];
@@ -6049,7 +6188,7 @@
       }
 
       if (summary) {
-        summary.textContent = `${matches.length}개 해성계 · ${totalChars.toLocaleString()}자${appState.starChars.size ? " · 즐겨찾기 " + appState.starChars.size : ""}`;
+        summary.textContent = `${matches.length}개 해성계 · ${totalChars.toLocaleString()}자${appState.starChars.size ? " · 즐겨찾기 " + appState.starChars.size : ""}${appState.unanalyzedOnly ? " · 미분석만" : ""}`;
       }
 
       if (!box) return;
@@ -6379,12 +6518,57 @@
         .webAppReanalyzeCharacter(appState.secretKey, target.root, target.rowNum);
     }
 
+    function isCharInGroup(root, ch) {
+      const grp = root ? appState.groupMap[root] : null;
+      if (!grp || !ch || !Array.isArray(grp.rows)) return false;
+      return grp.rows.some(r => r.simp === ch || (Array.isArray(r.chars) && r.chars.includes(ch)));
+    }
+
+    function setReanalysisBusy(busy) {
+      setBusyState(busy);
+      const body = document.getElementById("reanalysisResultBody");
+      if (!body) return;
+      body.querySelectorAll("button, input").forEach(el => {
+        el.disabled = Boolean(busy);
+      });
+    }
+
     function renderCharacterReanalysisResult(result, target) {
       const body = document.getElementById("reanalysisResultBody");
       if (!body) return;
       const belongs = result && result.belongsToCurrentGroup;
       const verdict = belongs === true ? "현재 해성계에 속하는 것이 타당합니다." : (belongs === false ? "현재 해성계 분류를 재검토할 필요가 있습니다." : "현재 해성계와의 관계가 명확하지 않습니다.");
       const candidates = Array.isArray(result?.suggestedGroups) ? result.suggestedGroups : [];
+      const escRoot = esc(target.root).replace(/'/g, "\\'");
+      const escChar = esc(target.char).replace(/'/g, "\\'");
+      const groupOptionsHtml = appState.groups
+        .filter(g => g.root !== target.root)
+        .map(g => `<option value="${esc(g.root)}">${esc(g.root)}${isCharInGroup(g.root, target.char) ? " (이미 등록됨)" : ""}</option>`)
+        .join("");
+
+      const candidatesHtml = candidates.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">가능한 다른 해성계</div>
+          ${candidates.map(c => {
+            const cRoot = String(c.root || "").trim();
+            const escCRoot = esc(cRoot).replace(/'/g, "\\'");
+            const alreadyExists = Boolean(cRoot && isCharInGroup(cRoot, target.char));
+            return `
+              <div style="padding:10px 0;border-bottom:0.5px solid var(--nv-separator);">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <strong class="nv-zh-simp">${esc(cRoot)}</strong>
+                  ${alreadyExists ? `<span class="nv-match-tag">이미 등록됨</span>` : ""}
+                </div>
+                <div style="font-size:13px;color:var(--nv-label-secondary);margin-top:3px;">${esc(c.reason || "")}</div>
+                ${alreadyExists
+                  ? `<button type="button" class="nv-btn nv-btn-tinted nv-btn-block" style="margin-top:8px;" onclick="approveCharacterExclusion('${escRoot}',${target.rowNum})">현재 해성계에서 제외 (중복 정리)</button>`
+                  : `<button type="button" class="nv-btn nv-btn-filled nv-btn-block" style="margin-top:8px;" onclick="approveCharacterMove('${escRoot}',${target.rowNum},'${escCRoot}')">이 해성계로 이동</button>`}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
       body.innerHTML = `
         <div class="nv-grouped-list" style="padding:14px;">
           <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">${esc(target.char)} · 현재 그룹 ${esc(target.root)}</div>
@@ -6392,37 +6576,84 @@
           <div style="font-size:13px;color:var(--nv-label-secondary);margin-bottom:12px;">신뢰도: ${esc(result?.confidence || "판단 보류")}</div>
           <div style="font-size:14px;line-height:1.6;white-space:pre-wrap;">${esc(result?.reason || "분석 근거가 반환되지 않았습니다.")}</div>
           ${result?.idsEvidence ? `<div style="margin-top:12px;padding-top:12px;border-top:0.5px solid var(--nv-separator);font-size:13px;color:var(--nv-label-secondary);"><strong>IDS 구조 근거</strong><div style="margin-top:5px;white-space:pre-wrap;">${esc(result.idsEvidence)}</div></div>` : ""}
-          ${candidates.length && belongs === false ? `<div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);"><div style="font-size:13px;font-weight:700;margin-bottom:8px;">가능한 다른 해성계</div>${candidates.map((c, i) => `<div style="padding:10px 0;border-bottom:0.5px solid var(--nv-separator);"><strong class="nv-zh-simp">${esc(c.root || "")}</strong><div style="font-size:13px;color:var(--nv-label-secondary);margin-top:3px;">${esc(c.reason || "")}</div><button class="nv-btn-primary" style="margin-top:8px;width:100%;" onclick="approveCharacterMove('${esc(target.root)}',${target.rowNum},'${esc(c.root || "")}')">이 해성계로 이동</button></div>`).join("")}</div>` : ""}
-          ${belongs === false ? `<button class="nv-btn-plain" style="width:100%;margin-top:12px;" onclick="approveCharacterExclusion('${esc(target.root)}',${target.rowNum})">현재 해성계에서 제외</button>` : ""}
+          ${candidatesHtml}
+          <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">직접 정리</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="reanalysisManualRoot" class="nv-search-input nv-zh-simp" style="flex:1;padding:0 12px;" list="reanalysisGroupDatalist" placeholder="이동할 성부 입력 또는 선택…" />
+              <datalist id="reanalysisGroupDatalist">${groupOptionsHtml}</datalist>
+              <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="height:36px;padding:0 14px;flex-shrink:0;" onclick="triggerManualCharacterMove('${escRoot}',${target.rowNum},'${escChar}')">이동</button>
+            </div>
+            <button type="button" class="nv-btn nv-btn-block" style="margin-top:10px;color:var(--nv-system-red);" onclick="approveCharacterExclusion('${escRoot}',${target.rowNum})">현재 해성계에서 제외</button>
+          </div>
           <div style="margin-top:14px;font-size:12px;color:var(--nv-label-tertiary);">실제 변경은 위 버튼을 누르고 확인한 경우에만 실행됩니다.</div>
         </div>`;
     }
 
-    function approveCharacterMove(sourceRoot, rowNum, targetRoot) {
-      if (!confirm(`${targetRoot} 해성계로 이 한자를 이동할까요?\n기존 학습 내용은 유지됩니다.`)) return;
-      google.script.run.withSuccessHandler(data => {
-        if (data && data.groups) appState.groups = data.groups;
-        if (data && data.bookmarks) {
-          appState.bookmarks = data.bookmarks;
-          appState.bookmarkById = {};
-          data.bookmarks.forEach(b => { if (b && b.id) appState.bookmarkById[b.id] = b; });
+    function triggerManualCharacterMove(sourceRoot, rowNum, ch) {
+      const inp = document.getElementById("reanalysisManualRoot");
+      const targetRoot = (inp?.value || "").trim();
+      if (!targetRoot) {
+        showBanner("이동할 해성계 성부를 입력하거나 선택해 주세요.");
+        inp?.focus();
+        return;
+      }
+      if (targetRoot === sourceRoot) {
+        showBanner("현재와 같은 해성계입니다.");
+        return;
+      }
+      if (!appState.groupMap[targetRoot]) {
+        showBanner(`[${targetRoot}] 해성계가 전체표에 없습니다.`);
+        return;
+      }
+      if (isCharInGroup(targetRoot, ch)) {
+        if (confirm(`이미 [${targetRoot}] 해성계에 [${ch}] 한자가 있습니다.\n현재 [${sourceRoot}] 해성계에서만 제외할까요?`)) {
+          executeCharacterExclusion(sourceRoot, rowNum);
         }
+        return;
+      }
+      approveCharacterMove(sourceRoot, rowNum, targetRoot);
+    }
+
+    function executeCharacterExclusion(sourceRoot, rowNum) {
+      setReanalysisBusy(true);
+      google.script.run.withSuccessHandler(data => {
+        setReanalysisBusy(false);
+        if (data) ingestServerPayload(data);
         closeReanalysisSheet();
         renderCurrentPage(true);
-        showBanner(`${data.character}을(를) ${targetRoot} 해성계로 이동했습니다.`);
-      }).withFailureHandler(err => showBanner("이동 실패: " + (err && err.message || err)))
-        .webAppMoveCharacterGroup(appState.secretKey, sourceRoot, rowNum, targetRoot);
+        showBanner(`${(data && data.character) || (activeCharAction && activeCharAction.char) || "한자"}을(를) 현재 해성계에서 제외했습니다.`);
+      }).withFailureHandler(err => {
+        setReanalysisBusy(false);
+        showBanner("제외 실패: " + (err && err.message || err));
+      }).webAppExcludeCharacterGroup(appState.secretKey, sourceRoot, rowNum);
+    }
+
+    function approveCharacterMove(sourceRoot, rowNum, targetRoot) {
+      if (!confirm(`${targetRoot} 해성계로 이 한자를 이동할까요?\n기존 학습 내용은 유지됩니다.`)) return;
+      setReanalysisBusy(true);
+      google.script.run.withSuccessHandler(data => {
+        setReanalysisBusy(false);
+        if (data) ingestServerPayload(data);
+        closeReanalysisSheet();
+        renderCurrentPage(true);
+        showBanner(`${(data && data.character) || (activeCharAction && activeCharAction.char) || "한자"}을(를) ${targetRoot} 해성계로 이동했습니다.`);
+      }).withFailureHandler(err => {
+        setReanalysisBusy(false);
+        const msg = String(err && err.message || err || "");
+        if (/이미|존재|중복|duplicate|already/i.test(msg)) {
+          if (confirm(`이미 [${targetRoot}] 해성계에 해당 한자가 존재합니다.\n현재 잘못 들어간 [${sourceRoot}] 해성계에서만 제외할까요?`)) {
+            executeCharacterExclusion(sourceRoot, rowNum);
+          }
+          return;
+        }
+        showBanner("이동 실패: " + msg);
+      }).webAppMoveCharacterGroup(appState.secretKey, sourceRoot, rowNum, targetRoot);
     }
 
     function approveCharacterExclusion(sourceRoot, rowNum) {
       if (!confirm("이 한자를 현재 해성계에서 제외할까요?\n학습 내용은 삭제되지 않고 보존됩니다.")) return;
-      google.script.run.withSuccessHandler(data => {
-        if (data && data.groups) appState.groups = data.groups;
-        closeReanalysisSheet();
-        renderCurrentPage(true);
-        showBanner(`${data.character}을(를) 현재 해성계에서 제외했습니다.`);
-      }).withFailureHandler(err => showBanner("제외 실패: " + (err && err.message || err)))
-        .webAppExcludeCharacterGroup(appState.secretKey, sourceRoot, rowNum);
+      executeCharacterExclusion(sourceRoot, rowNum);
     }
 
     function closeReanalysisSheet() {
@@ -6462,17 +6693,34 @@
       }
       body.innerHTML = items.map(b => {
         const chars = extractChars(b.title);
+        const isEx = b.type === "example";
+        const exItem = isEx ? (appState.queue.find(x => String(x.qRow) === String(b.ref)) || appState.recent.find(x => String(x.qRow) === String(b.ref))) : null;
+        const exTrans = (exItem && exItem.translation) || b.sub || "";
+        const exNotes = (exItem && exItem.explanation) || "";
+        const safeId = esc(b.id).replace(/[^a-zA-Z0-9_-]/g, "_");
         const jumpAttr = ((b.type === "word" || b.type === "character") && chars.length)
           ? `style="cursor:pointer;" onclick="closeBookmarkSheet(); openSeriesSheet(['${chars[0]}'], ${JSON.stringify(chars).replace(/"/g, "'")})"`
-          : "";
+          : (isEx ? `style="cursor:pointer;" onclick="document.getElementById('bmExDisc_${safeId}')?.classList.toggle('is-open')"` : "");
         return `
           <div class="nv-bookmark-row">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <span class="${b.type === "example" ? "nv-status-done" : "nv-status-pending"}">${b.type === "example" ? "예문" : (b.type === "character" ? "한자" : "단어")}</span>
-              <button class="nv-btn-plain nv-btn-sm" style="color:var(--nv-system-red);" onclick="toggleBookmarkEntry({id:'${esc(b.id)}',type:'${esc(b.type)}',ref:'${esc(b.ref)}',title:'',sub:''})">해제</button>
+              <span class="${isEx ? "nv-status-done" : "nv-status-pending"}">${isEx ? "예문" : (b.type === "character" ? "한자" : "단어")}</span>
+              <div style="display:inline-flex;align-items:center;gap:4px;">
+                ${isEx ? `<button class="nv-audio-btn" style="width:26px;height:26px;" title="예문 발음 듣기" onclick="toggleSpeech(event, '${esc(b.title).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>` : ""}
+                <button class="nv-btn-plain nv-btn-sm" style="color:var(--nv-system-red);" onclick="toggleBookmarkEntry({id:'${esc(b.id)}',type:'${esc(b.type)}',ref:'${esc(b.ref)}',title:'',sub:''})">해제</button>
+              </div>
             </div>
             <div class="nv-zh-simp" style="font-size:16px;font-weight:700;word-break:break-word;" ${jumpAttr}>${esc(b.title)}</div>
-            ${b.sub ? `<div style="font-size:13px;color:var(--nv-label-secondary);word-break:break-word;">${esc(b.sub)}</div>` : ""}
+            ${isEx
+              ? `<div id="bmExDisc_${safeId}" class="nv-disclosure">
+                  <div class="nv-disclosure-inner">
+                    <div class="nv-explanation-box" style="padding:8px 0 2px;">
+                      <div class="nv-translation-line">${esc(exTrans || "(번역 없음)")}</div>
+                      ${exNotes ? `<div class="nv-notes-line">${formatNotesWithPinyin(exNotes)}</div>` : ""}
+                    </div>
+                  </div>
+                </div>`
+              : (b.sub ? `<div style="font-size:13px;color:var(--nv-label-secondary);word-break:break-word;">${esc(b.sub)}</div>` : "")}
           </div>
         `;
       }).join("");
@@ -6572,6 +6820,7 @@
         { id: "seriesSheet", close: closeSeriesSheet },
         { id: "seriesChoiceSheet", close: () => finishSeriesChoice(false) },
         { id: "bookmarkSheet", close: closeBookmarkSheet },
+        { id: "reanalysisSheet", close: closeReanalysisSheet },
         { id: "shortcutsSheet", close: closeShortcutsSheet }
       ];
       sheets.forEach(cfg => {
@@ -6673,6 +6922,7 @@
         closeBookmarkSheet();
         finishSeriesChoice(false);
         closeSeriesSheet();
+        closeReanalysisSheet();
         return;
       }
       if (e.key === "?") {
@@ -6681,11 +6931,28 @@
         return;
       }
       if (appState.activeTab !== "review") return;
+      if (document.querySelector(".nv-sheet-backdrop.is-open")) return;
 
       if (e.key === "ArrowLeft") { e.preventDefault(); stepReviewItem(-1); }
       else if (e.key === "ArrowRight") { e.preventDefault(); stepReviewItem(1); }
       else if (e.key === " ") { e.preventDefault(); toggleReviewNotes(); }
-      else if (e.key.toLowerCase() === "p") { e.preventDefault(); togglePassVisibility(); }
+      else if (e.key === "Enter") { e.preventDefault(); completeReviewItem(); }
+      else if (e.key.toLowerCase() === "s") {
+        const list = getOrderedQueue();
+        const item = list[appState.reviewIndex];
+        if (item && !item.isNoExample && item.example) {
+          e.preventDefault();
+          const btn = document.querySelector("#reviewCardBody .nv-audio-btn");
+          toggleSpeech(null, item.example, btn);
+        }
+      } else if (e.key.toLowerCase() === "b") {
+        const list = getOrderedQueue();
+        const item = list[appState.reviewIndex];
+        if (item && !item.isNoExample) {
+          e.preventDefault();
+          toggleExampleBookmark(item.qRow);
+        }
+      } else if (e.key.toLowerCase() === "p") { e.preventDefault(); togglePassVisibility(); }
       else if (e.key >= "1" && e.key <= "9") {
         const list = getOrderedQueue();
         const item = list[appState.reviewIndex];
@@ -6759,6 +7026,7 @@
       });
 
       window.addEventListener("resize", resizeInputSentenceArea, { passive: true });
+      window.addEventListener("pagehide", flushPendingReviewCommit);
       resizeInputSentenceArea();
 
       document.addEventListener("keydown", handleKeydown);
@@ -6778,4 +7046,4 @@
   </script>
 </body>
 </html>
-Resolving swipe button click bug
+Updating character reanalysis logic and layout
