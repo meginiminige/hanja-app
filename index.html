@@ -1176,6 +1176,9 @@
     .nv-char-row.is-swiping .nv-char-swipe-actions {
       pointer-events: auto;
     }
+    .nv-char-row.is-swipe-open .nv-char-swipe-actions {
+      z-index: 3;
+    }
     .nv-char-swipe-btn {
       width: 84px;
       height: 100%;
@@ -4671,7 +4674,7 @@
           <div class="nv-reading-actions-right">
             <button class="nv-audio-btn" title="예문 발음 듣기" onclick="toggleSpeech(event, '${esc(item.example).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>
             <button class="nv-icon-btn" title="재번역" onclick="retranslateSentence(${item.qRow})">${SVG_REFRESH}</button>
-            <button class="nv-icon-btn ${bmActive ? "is-bookmarked" : ""}" data-bmid="ex_${item.qRow}" title="예문 즐겨찾기" onclick="toggleExampleBookmark(${item.qRow})">${SVG_BOOKMARK}</button>
+            <button class="nv-icon-btn ${bmActive ? "is-bookmarked" : ""}" data-bmid="ex_${item.qRow}" title="예문 즐겨찾기" onclick="toggleExampleBookmark(${item.qRow})">${bmActive ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
           </div>
         </div>
         <div id="reviewNotesDisclosure" class="nv-disclosure ${appState.reviewShowNotes ? "is-open" : ""}">
@@ -5084,7 +5087,7 @@
                             <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" id="wordsBtn_${rowId}" onclick="toggleAllWordsMeaning(event, '${rowId}')">${wordsTextHtml}</button>
                             <div class="nv-words-tools">
                               <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" onclick="toggleSpeech(event, '${esc(r.words).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>
-                              <button class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="wd_${r.rowNum}" onclick="toggleWordBookmark(event, ${r.rowNum})" title="단어 즐겨찾기">${SVG_BOOKMARK}</button>
+                              <button class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="wd_${r.rowNum}" onclick="toggleWordBookmark(event, ${r.rowNum})" title="단어 즐겨찾기">${wordBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                             </div>
                           </div>
                           <div class="nv-word-reveal ${isWordsOpen ? "is-open" : ""}" id="wordReveal_${rowId}">
@@ -5654,7 +5657,7 @@
             <div class="nv-history-top">
               <span>${it.isNoExample ? "단어" : "예문"}</span>
               <div style="display:inline-flex;align-items:center;gap:4px;">
-                ${!it.isNoExample ? `<button class="nv-icon-btn ${bmOn ? "is-bookmarked" : ""}" style="width:28px;height:28px;" data-bmid="ex_${it.qRow}" onclick="toggleExampleBookmark(${it.qRow})" title="북마크">${SVG_BOOKMARK}</button>` : ""}
+                ${!it.isNoExample ? `<button class="nv-icon-btn ${bmOn ? "is-bookmarked" : ""}" style="width:28px;height:28px;" data-bmid="ex_${it.qRow}" onclick="toggleExampleBookmark(${it.qRow})" title="북마크">${bmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>` : ""}
                 ${statusHtml}
               </div>
             </div>
@@ -6166,7 +6169,7 @@
     function syncBookmarkDom(id, active) {
       document.querySelectorAll(`[data-bmid="${id}"]`).forEach(btn => {
         btn.classList.toggle("is-bookmarked", active);
-        if (String(id).startsWith("ch_")) btn.querySelector(".nv-ico-fill")?.classList.toggle("is-active", active);
+        btn.querySelector(".nv-ico-fill")?.classList.toggle("is-active", active);
       });
       const anySaved = appState.bookmarks.length > 0;
       document.getElementById("headerBookmarkBtn")?.classList.toggle("is-bookmarked", anySaved);
@@ -6187,9 +6190,6 @@
       }
       syncBookmarkDom(id, next);
       if (document.getElementById("bookmarkSheet")?.classList.contains("is-open")) renderBookmarkSheet();
-      if (next && payload.type !== "character") {
-        showBanner("즐겨찾기에 추가됨");
-      }
 
       google.script.run
         .withFailureHandler(err => showBanner("북마크 동기화 오류: " + (err && err.message || err)))
@@ -6276,6 +6276,13 @@
     function wireCharacterSwipeActions() {
       document.addEventListener("touchstart", e => {
         if (e.touches.length !== 1) return;
+        const actionArea = e.target.closest(".nv-char-swipe-actions");
+        if (actionArea) {
+          const actionRow = actionArea.closest(".nv-char-row");
+          const openRow = document.querySelector(".nv-char-row.is-swipe-open");
+          if (openRow && openRow !== actionRow) closeCharSwipeRow(openRow);
+          return;
+        }
         const track = e.target.closest(".nv-char-swipe-track");
         const row = track ? track.closest(".nv-char-row") : null;
         const openRow = document.querySelector(".nv-char-row.is-swipe-open");
@@ -6771,3 +6778,4 @@
   </script>
 </body>
 </html>
+Resolving swipe button click bug
