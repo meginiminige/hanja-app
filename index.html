@@ -2936,7 +2936,7 @@
   </div>
 
   <!-- Character Reanalysis Result Sheet -->
-  <div id="reanalysisSheet" class="nv-sheet-backdrop" onclick="if(event.target===this) closeReanalysisSheet()">
+  <div id="reanalysisSheet" class="nv-sheet-backdrop" style="z-index:450;" onclick="if(event.target===this) closeReanalysisSheet()">
     <div class="nv-sheet" style="max-width:560px;">
       <div class="nv-sheet-header">
         <span>한자 재분석 결과</span>
@@ -3933,11 +3933,29 @@
       }, 140);
     }
 
+    function cleanTextForSpeech(raw) {
+      let s = String(raw || "");
+      // 괄호 안에 한글이 포함된 해석 부분 제거 (예: 중국어 원문 (한국어 해석))
+      s = s.replace(/[(\（][^)\）]*[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F][^)\）]*[)\）]/g, " ");
+      // 유니코드 이모지 및 결합 기호 제거
+      try {
+        s = s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]/gu, " ");
+      } catch (e) {
+        s = s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, " ");
+      }
+      s = s.replace(/[\uFE0E\uFE0F\u200D\u20E3▸🔽★☆•·✅⚡⏳❌🔒👆🎉📖◀▶👁🔄📱]/g, " ");
+      return s.replace(/\s+/g, " ").trim();
+    }
+
     function toggleSpeech(evt, rawText, btnEl) {
       if (evt) evt.stopPropagation();
-      const clean = String(rawText || "").trim();
-      if (!clean || !("speechSynthesis" in window)) {
+      if (!("speechSynthesis" in window)) {
         showBanner("이 기기에서 음성 재생을 지원하지 않습니다.");
+        return;
+      }
+      const clean = cleanTextForSpeech(rawText);
+      if (!clean) {
+        showBanner("읽을 수 있는 텍스트가 없습니다.");
         return;
       }
       if (audioCtl.playing && (audioCtl.btn === btnEl || audioCtl.text === clean)) {
@@ -4096,6 +4114,12 @@
         if (saved && saved.prefs) {
           appState.prefs = Object.assign({}, DEFAULT_PREFS, saved.prefs);
           if (saved.themeMode) setThemeMode(saved.themeMode);
+          if (typeof saved.showPass === "boolean" && saved.showPass !== appState.showPass) {
+            togglePassVisibility();
+          }
+          if (typeof saved.strokeAuto === "boolean" && saved.strokeAuto !== appState.strokeAuto) {
+            toggleStrokeAuto();
+          }
           localStorage.setItem("nv_hanja_prefs_v3", JSON.stringify(appState.prefs));
           applyPrefsToDom();
           showBanner("저장된 기본값으로 복원됨");
@@ -4637,8 +4661,7 @@
       const inlineTitle = document.getElementById("headerCollapsedTitle");
       if (inlineTitle) inlineTitle.textContent = titleMap[tab] || "谐声系";
 
-      const dock = document.getElementById("mobileReviewDock");
-      if (dock) dock.classList.toggle("is-hidden", tab !== "review");
+      syncMobileReviewDock();
 
       document.body.classList.toggle("is-all-page", tab === "all");
       if (tab !== "all") {
@@ -4695,10 +4718,16 @@
       }
     }
 
+    function syncMobileReviewDock() {
+      const dock = document.getElementById("mobileReviewDock");
+      if (dock) dock.classList.toggle("is-hidden", appState.activeTab !== "review" || appState.queue.length === 0);
+    }
+
     function renderReviewPage(keepNotesOpen) {
       const list = getOrderedQueue();
       const body = document.getElementById("reviewCardBody");
       const counter = document.getElementById("reviewProgressLabel");
+      syncMobileReviewDock();
 
       if (!list.length) {
         if (counter) counter.textContent = "대기열 0";
@@ -4743,7 +4772,7 @@
             <span>${appState.reviewShowNotes ? "해설 숨기기" : "해설 보기"}</span>
           </button>
           <div class="nv-reading-actions-right">
-            <button class="nv-audio-btn" title="예문 발음 듣기" onclick="toggleSpeech(event, '${esc(item.example).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>
+            <button class="nv-audio-btn" title="예문 발음 듣기" data-speech="${esc(item.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
             <button class="nv-icon-btn" title="재번역" onclick="retranslateSentence(${item.qRow})">${SVG_REFRESH}</button>
             <button class="nv-icon-btn ${bmActive ? "is-bookmarked" : ""}" data-bmid="ex_${item.qRow}" title="예문 즐겨찾기" onclick="toggleExampleBookmark(${item.qRow})">${bmActive ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
           </div>
@@ -4824,6 +4853,7 @@
     }
 
     let pendingReviewCommit = null;
+    let isCompletingReview = false;
 
     function flushPendingReviewCommit() {
       if (!pendingReviewCommit) return;
@@ -4860,8 +4890,10 @@
     }
 
     function completeReviewItem() {
+      if (isCompletingReview) return;
       const list = getOrderedQueue();
       if (!list.length) return;
+      isCompletingReview = true;
       flushPendingReviewCommit();
       const item = list[appState.reviewIndex];
       const qRow = item.qRow;
@@ -4873,6 +4905,7 @@
       const body = document.getElementById("reviewCardBody");
 
       const commit = () => {
+        isCompletingReview = false;
         appState.queue = appState.queue.filter(it => it.qRow !== qRow);
         appState.recent.forEach(it => { if (it.qRow === qRow) it.isReviewed = true; });
         appState.staleTabs.input = true;
@@ -5212,7 +5245,7 @@
                           <div class="nv-words-header">
                             <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" id="wordsBtn_${rowId}" onclick="toggleAllWordsMeaning(event, '${rowId}')">${wordsTextHtml}</button>
                             <div class="nv-words-tools">
-                              <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" onclick="toggleSpeech(event, '${esc(r.words).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>
+                              <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" data-speech="${esc(r.words)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
                               <button class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="wd_${r.rowNum}" onclick="toggleWordBookmark(event, ${r.rowNum})" title="단어 즐겨찾기">${wordBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                             </div>
                           </div>
@@ -5224,7 +5257,7 @@
                         ${hasSent ? `
                           <div class="nv-example-preview-row ${isPreviewExpanded ? "is-expanded" : ""}" id="exPrev_${rowId}" onclick="toggleCharExamplePreview(event, '${rowId}')">
                             <div class="nv-example-preview-text">${q ? markText(r.sentence, q) : esc(r.sentence)}</div>
-                            <button class="nv-audio-btn" style="width:24px;height:24px;" title="예문 발음 듣기" onclick="toggleSpeech(event, '${esc(r.sentence).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>
+                            <button class="nv-audio-btn" style="width:24px;height:24px;" title="예문 발음 듣기" data-speech="${esc(r.sentence)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
                           </div>
                         ` : ""}
                       </div>
@@ -5456,7 +5489,13 @@
           setBusyState(false);
           ingestServerPayload(res);
           renderCurrentPage(true);
-          showBanner(`[${rootChar}] 분석 완료`);
+          if (res && res.errorCount > 0) {
+            showBanner(`[${rootChar}] ${res.filledCount || 0}자 완료 · ${res.errorCount}자 실패`, { duration: 3600 });
+          } else if (res && res.timedOut) {
+            showBanner(`[${rootChar}] ${res.filledCount || 0}자 완료 (시간 초과로 일부 남음)`, { duration: 3600 });
+          } else {
+            showBanner(`[${rootChar}] 분석 완료`);
+          }
         })
         .withFailureHandler(err => {
           setBusyState(false);
@@ -5791,7 +5830,7 @@
               <div class="nv-zh-simp" style="flex:1;font-size:var(--nv-example-size);font-weight:var(--nv-example-weight);line-height:1.55;cursor:pointer;" onclick="toggleRecentRow(${it.qRow})">
                 ${esc(it.isNoExample ? "예문 없음" : it.example)}
               </div>
-              ${!it.isNoExample ? `<button class="nv-audio-btn" title="발음 듣기" onclick="toggleSpeech(event, '${esc(it.example).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>` : ""}
+              ${!it.isNoExample ? `<button class="nv-audio-btn" title="발음 듣기" data-speech="${esc(it.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>` : ""}
             </div>
             ${regButtons}
             <div id="recentDisc_${it.qRow}" class="nv-disclosure ${isOpen ? "is-open" : ""}">
@@ -6528,7 +6567,7 @@
       setBusyState(busy);
       const body = document.getElementById("reanalysisResultBody");
       if (!body) return;
-      body.querySelectorAll("button, input").forEach(el => {
+      body.querySelectorAll("button, input, select").forEach(el => {
         el.disabled = Boolean(busy);
       });
     }
@@ -6580,8 +6619,10 @@
           <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
             <div style="font-size:13px;font-weight:700;margin-bottom:8px;">직접 정리</div>
             <div style="display:flex;gap:8px;align-items:center;">
-              <input id="reanalysisManualRoot" class="nv-search-input nv-zh-simp" style="flex:1;padding:0 12px;" list="reanalysisGroupDatalist" placeholder="이동할 성부 입력 또는 선택…" />
-              <datalist id="reanalysisGroupDatalist">${groupOptionsHtml}</datalist>
+              <select id="reanalysisManualRoot" class="nv-select nv-zh-simp" style="flex:1;max-width:none;height:36px;font-size:15px;">
+                <option value="">이동할 해성계 선택…</option>
+                ${groupOptionsHtml}
+              </select>
               <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="height:36px;padding:0 14px;flex-shrink:0;" onclick="triggerManualCharacterMove('${escRoot}',${target.rowNum},'${escChar}')">이동</button>
             </div>
             <button type="button" class="nv-btn nv-btn-block" style="margin-top:10px;color:var(--nv-system-red);" onclick="approveCharacterExclusion('${escRoot}',${target.rowNum})">현재 해성계에서 제외</button>
@@ -6699,18 +6740,18 @@
         const exNotes = (exItem && exItem.explanation) || "";
         const safeId = esc(b.id).replace(/[^a-zA-Z0-9_-]/g, "_");
         const jumpAttr = ((b.type === "word" || b.type === "character") && chars.length)
-          ? `style="cursor:pointer;" onclick="closeBookmarkSheet(); openSeriesSheet(['${chars[0]}'], ${JSON.stringify(chars).replace(/"/g, "'")})"`
-          : (isEx ? `style="cursor:pointer;" onclick="document.getElementById('bmExDisc_${safeId}')?.classList.toggle('is-open')"` : "");
+          ? `style="cursor:pointer;" onclick="closeBookmarkSheet(); openSeriesSheet(['${chars[0]}'], ['${chars[0]}'])"`
+          : (isEx ? `style="cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;" onclick="const d=document.getElementById('bmExDisc_${safeId}');const c=document.getElementById('bmExChev_${safeId}');if(d){const o=d.classList.toggle('is-open');if(c)c.classList.toggle('is-open',o);}"` : "");
         return `
           <div class="nv-bookmark-row">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <span class="${isEx ? "nv-status-done" : "nv-status-pending"}">${isEx ? "예문" : (b.type === "character" ? "한자" : "단어")}</span>
               <div style="display:inline-flex;align-items:center;gap:4px;">
-                ${isEx ? `<button class="nv-audio-btn" style="width:26px;height:26px;" title="예문 발음 듣기" onclick="toggleSpeech(event, '${esc(b.title).replace(/'/g, "\\'")}', this)">${SVG_SPEAKER}</button>` : ""}
+                ${isEx ? `<button class="nv-audio-btn" style="width:26px;height:26px;" title="예문 발음 듣기" data-speech="${esc(b.title)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>` : ""}
                 <button class="nv-btn-plain nv-btn-sm" style="color:var(--nv-system-red);" onclick="toggleBookmarkEntry({id:'${esc(b.id)}',type:'${esc(b.type)}',ref:'${esc(b.ref)}',title:'',sub:''})">해제</button>
               </div>
             </div>
-            <div class="nv-zh-simp" style="font-size:16px;font-weight:700;word-break:break-word;" ${jumpAttr}>${esc(b.title)}</div>
+            <div class="nv-zh-simp" style="font-size:16px;font-weight:700;word-break:break-word;" ${jumpAttr}><span>${esc(b.title)}</span>${isEx ? `<span id="bmExChev_${safeId}" class="nv-chevron" style="margin-top:4px;flex-shrink:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>` : ""}</div>
             ${isEx
               ? `<div id="bmExDisc_${safeId}" class="nv-disclosure">
                   <div class="nv-disclosure-inner">
@@ -6925,13 +6966,14 @@
         closeReanalysisSheet();
         return;
       }
+      if (document.getElementById("authGate")?.classList.contains("is-open")) return;
       if (e.key === "?") {
         e.preventDefault();
         openShortcutsSheet();
         return;
       }
       if (appState.activeTab !== "review") return;
-      if (document.querySelector(".nv-sheet-backdrop.is-open")) return;
+      if (document.querySelector(".nv-sheet-backdrop.is-open, .nv-popover.is-open")) return;
 
       if (e.key === "ArrowLeft") { e.preventDefault(); stepReviewItem(-1); }
       else if (e.key === "ArrowRight") { e.preventDefault(); stepReviewItem(1); }
