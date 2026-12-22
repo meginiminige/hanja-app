@@ -4530,6 +4530,7 @@
     }
 
     const BG_OUTBOX_STORAGE_KEY = "nv_bg_outbox_v2";
+    const BG_SEEN_IDS_STORAGE_KEY = "nv_bg_seen_finished_v1";
     const BG_MAX_RETRIES = 3;
     const bgJobMgr = {
       active: null,
@@ -4538,6 +4539,7 @@
       outbox: [],
       localMeta: {},
       knownFinishedIds: new Set(),
+      initialized: false,
       lastSyncedCompletedAt: 0,
       flushingOutbox: false,
       pollingTimer: null,
@@ -4548,6 +4550,13 @@
 
     function isPriorityBgJob(type) {
       return type === "translate" || type === "retranslate";
+    }
+
+    function persistKnownFinishedIds() {
+      try {
+        const arr = Array.from(bgJobMgr.knownFinishedIds).slice(-60);
+        localStorage.setItem(BG_SEEN_IDS_STORAGE_KEY, JSON.stringify(arr));
+      } catch (e) {}
     }
 
     function persistBgOutbox() {
@@ -4565,6 +4574,12 @@
       } catch (e) {
         bgJobMgr.outbox = [];
       }
+      try {
+        const seen = JSON.parse(localStorage.getItem(BG_SEEN_IDS_STORAGE_KEY) || "[]");
+        if (Array.isArray(seen)) {
+          seen.forEach(id => { if (id) bgJobMgr.knownFinishedIds.add(String(id)); });
+        }
+      } catch (e) {}
     }
 
     function syncBusyIndicator() {
@@ -4946,8 +4961,10 @@
       bgJobMgr.pending = Array.isArray(serverJobs.pending) ? serverJobs.pending : [];
       bgJobMgr.recent = Array.isArray(serverJobs.recent) ? serverJobs.recent : [];
 
-      if (isInitial) {
+      if (isInitial || !bgJobMgr.initialized) {
+        bgJobMgr.initialized = true;
         bgJobMgr.recent.forEach(r => { if (r && r.id) bgJobMgr.knownFinishedIds.add(r.id); });
+        persistKnownFinishedIds();
         bgJobMgr.lastSyncedCompletedAt = Math.max(bgJobMgr.lastSyncedCompletedAt, serverJobs.lastCompletedAt || 0);
         syncBusyIndicator();
         if (bgJobMgr.outbox.length) flushBgOutbox();
@@ -4966,6 +4983,7 @@
         if (r.ok) newlyDone.push(r);
         else newlyFailed.push(r);
       });
+      if (newlyDone.length || newlyFailed.length) persistKnownFinishedIds();
 
       const needsSheetSync = (serverJobs.lastCompletedAt || 0) > bgJobMgr.lastSyncedCompletedAt ||
         newlyDone.some(r => r.type !== "reanalyze");
