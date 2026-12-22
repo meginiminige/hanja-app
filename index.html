@@ -3691,13 +3691,18 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker"].forEach(method => {
         client[method] = function(...args) {
-          fetch(GAS_EXEC_URL, {
+          const bodyStr = JSON.stringify({ action: method, args });
+          const fetchOpts = {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: method, args })
-          })
+            body: bodyStr
+          };
+          if (method === "webAppEnqueueJob" && bodyStr.length < 60000) {
+            fetchOpts.keepalive = true;
+          }
+          fetch(GAS_EXEC_URL, fetchOpts)
           .then(res => res.json())
           .then(data => {
             if (data && data.ok === false) throw new Error(data.error || "서버 오류");
@@ -4520,61 +4525,48 @@
       syncBusyIndicator();
     }
 
-    const BG_QUEUE_STORAGE_KEY = "nv_bg_job_queue_v1";
+    const BG_OUTBOX_STORAGE_KEY = "nv_bg_outbox_v2";
     const BG_MAX_RETRIES = 3;
-    const BG_RETRY_DELAYS = [2000, 4000, 8000];
     const bgJobMgr = {
       active: null,
       pending: [],
       recent: [],
-      retryTimer: null,
-      nextId: 1
+      outbox: [],
+      localMeta: {},
+      knownFinishedIds: new Set(),
+      lastSyncedCompletedAt: 0,
+      flushingOutbox: false,
+      pollingTimer: null,
+      pollingInFlight: false,
+      kickingWorker: false,
+      syncingAfterDone: false
     };
 
     function isPriorityBgJob(type) {
       return type === "translate" || type === "retranslate";
     }
 
-    function isNonRetryableBgError(errMsg) {
-      const s = String(errMsg || "");
-      return /UNAUTHORIZED|이미 삭제되었거나|존재하지 않는|유효하지 않은|찾을 수 없|삭제할 예문이 없|비어 있|한자를 1개 이상/i.test(s);
-    }
-
-    function persistPendingJobs(includeRetryingActive) {
+    function persistBgOutbox() {
       try {
-        const list = (includeRetryingActive && bgJobMgr.active)
-          ? [bgJobMgr.active].concat(bgJobMgr.pending)
-          : bgJobMgr.pending;
-        const serializable = list.map(j => ({
-          type: j.type,
-          label: j.label,
-          payload: j.payload
-        }));
-        localStorage.setItem(BG_QUEUE_STORAGE_KEY, JSON.stringify(serializable));
+        localStorage.setItem(BG_OUTBOX_STORAGE_KEY, JSON.stringify(bgJobMgr.outbox));
       } catch (e) {}
     }
 
-    function restorePendingJobs() {
+    function restoreBgOutbox() {
       try {
-        const raw = JSON.parse(localStorage.getItem(BG_QUEUE_STORAGE_KEY) || "[]");
-        if (Array.isArray(raw) && raw.length) {
-          raw.forEach(item => {
-            if (item && item.type && item.payload) {
-              bgJobMgr.pending.push({
-                id: "job_" + (bgJobMgr.nextId++),
-                type: item.type,
-                label: item.label || item.type,
-                payload: item.payload,
-                retries: 0
-              });
-            }
-          });
+        const raw = JSON.parse(localStorage.getItem(BG_OUTBOX_STORAGE_KEY) || "[]");
+        if (Array.isArray(raw)) {
+          bgJobMgr.outbox = raw.filter(j => j && j.id && j.type && j.payload);
         }
-      } catch (e) {}
+      } catch (e) {
+        bgJobMgr.outbox = [];
+      }
     }
 
     function syncBusyIndicator() {
-      const totalJobs = (bgJobMgr.active ? 1 : 0) + bgJobMgr.pending.length;
+      const serverCount = (bgJobMgr.active ? 1 : 0) + bgJobMgr.pending.length;
+      const outboxCount = bgJobMgr.outbox.length;
+      const totalJobs = serverCount + outboxCount;
       const isBusy = _manualBusyCount > 0 || totalJobs > 0;
       const bar = document.getElementById("topProgress");
       const sp = document.getElementById("headerSpinner");
@@ -4597,50 +4589,66 @@
         toggleQueuePopover(false);
         toggleOverflowMenu(false);
         renderJobQueuePopover();
+        if (appState.secretKey) pollServerJobsNow();
       }
       pop.classList.toggle("is-open", next);
     }
 
     function cancelPendingBgJob(jobId) {
+      const outIdx = bgJobMgr.outbox.findIndex(j => j.id === jobId);
+      if (outIdx !== -1) {
+        bgJobMgr.outbox.splice(outIdx, 1);
+        persistBgOutbox();
+        syncBusyIndicator();
+        return;
+      }
       bgJobMgr.pending = bgJobMgr.pending.filter(j => j.id !== jobId);
-      persistPendingJobs(Boolean(bgJobMgr.active && bgJobMgr.active.retrying));
       syncBusyIndicator();
+      if (!appState.secretKey) return;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
+        })
+        .withFailureHandler(() => pollServerJobsNow())
+        .webAppCancelJob(appState.secretKey, jobId);
     }
 
     function retryFailedBgJob(jobId) {
-      const idx = bgJobMgr.recent.findIndex(r => r.id === jobId);
-      if (idx === -1) return;
-      const rec = bgJobMgr.recent[idx];
-      if (!rec || !rec.payload) return;
-      bgJobMgr.recent.splice(idx, 1);
-      enqueueBgJob({
-        type: rec.type,
-        label: rec.label,
-        payload: rec.payload
-      });
+      if (!appState.secretKey) return;
+      bgJobMgr.knownFinishedIds.delete(jobId);
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
+          kickServerWorker();
+          scheduleServerJobPoll();
+        })
+        .withFailureHandler(err => showBanner("재시도 요청 오류: " + (err && err.message || err)))
+        .webAppRetryJob(appState.secretKey, jobId);
     }
 
     function openRecentReanalysisJob(jobId) {
       const rec = bgJobMgr.recent.find(r => r.id === jobId);
-      if (!rec || !rec.result || !rec.target) return;
+      if (!rec || !rec.result) return;
+      const target = (rec.result && rec.result.target) || rec.target;
+      const analysis = (rec.result && rec.result.result) || rec.result;
+      if (!target || !analysis) return;
       toggleJobQueuePopover(false);
-      activeCharAction = rec.target;
-      renderCharacterReanalysisResult(rec.result, rec.target);
+      activeCharAction = target;
+      renderCharacterReanalysisResult(analysis, target);
       document.getElementById("reanalysisSheet")?.classList.add("is-open");
     }
 
     function renderJobQueuePopover() {
       const titleEl = document.getElementById("jobQueuePopoverTitle");
       const listEl = document.getElementById("jobQueuePopoverList");
-      const total = (bgJobMgr.active ? 1 : 0) + bgJobMgr.pending.length;
+      const total = (bgJobMgr.active ? 1 : 0) + bgJobMgr.pending.length + bgJobMgr.outbox.length;
       if (titleEl) titleEl.textContent = total > 0 ? `작업 대기열 (${total}건 진행/대기)` : "최근 작업";
       if (!listEl) return;
 
       const blocks = [];
       if (bgJobMgr.active) {
-        const activeStatus = bgJobMgr.active.retrying
-          ? `재시도 중 (${bgJobMgr.active.retries}/${BG_MAX_RETRIES})`
-          : (bgJobMgr.active.retries > 0 ? `재시도 (${bgJobMgr.active.retries}/${BG_MAX_RETRIES})…` : "처리 중…");
+        const retries = Number(bgJobMgr.active.retries) || 0;
+        const activeStatus = retries > 0 ? `재시도 (${retries}/${BG_MAX_RETRIES})…` : "서버 처리 중…";
         blocks.push(`
           <div style="padding:6px 10px 2px;font-size:11px;font-weight:700;color:var(--nv-accent);">진행 중</div>
           <div class="nv-job-item">
@@ -4649,25 +4657,37 @@
           </div>
         `);
       }
-      if (bgJobMgr.pending.length) {
-        blocks.push(`<div style="padding:8px 10px 2px;font-size:11px;font-weight:700;color:var(--nv-label-tertiary);">대기 중 (${bgJobMgr.pending.length})</div>`);
-        bgJobMgr.pending.forEach((j, idx) => {
+
+      const combinedPending = bgJobMgr.pending.concat(
+        bgJobMgr.outbox.map(o => ({ id: o.id, label: o.label, isOutbox: true, retries: 0 }))
+      );
+      if (combinedPending.length) {
+        blocks.push(`<div style="padding:8px 10px 2px;font-size:11px;font-weight:700;color:var(--nv-label-tertiary);">대기 중 (${combinedPending.length})</div>`);
+        combinedPending.forEach((j, idx) => {
+          const subTag = j.isOutbox
+            ? `<span style="font-size:11px;color:var(--nv-label-tertiary);margin-right:4px;">전송 중</span>`
+            : (j.retries > 0 ? `<span style="font-size:11px;color:var(--nv-accent);margin-right:4px;">재시도 ${j.retries}/${BG_MAX_RETRIES}</span>` : "");
           blocks.push(`
             <div class="nv-job-item">
               <span class="nv-zh-simp" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx + 1}. ${esc(j.label)}</span>
-              <button class="nv-btn-plain nv-btn-sm" style="color:var(--nv-system-red);" onclick="cancelPendingBgJob('${esc(j.id)}')">취소</button>
+              <span style="display:inline-flex;align-items:center;flex-shrink:0;">
+                ${subTag}
+                <button class="nv-btn-plain nv-btn-sm" style="color:var(--nv-system-red);" onclick="cancelPendingBgJob('${esc(j.id)}')">취소</button>
+              </span>
             </div>
           `);
         });
       }
+
       if (bgJobMgr.recent.length) {
         blocks.push(`<div style="padding:8px 10px 2px;font-size:11px;font-weight:700;color:var(--nv-label-tertiary);">최근 완료</div>`);
         bgJobMgr.recent.slice(0, 8).forEach(r => {
+          const hasReanalysisRes = r.ok && r.type === "reanalyze" && r.result && (r.result.result || r.result.character);
           const badge = r.ok
-            ? (r.type === "reanalyze" && r.result
+            ? (hasReanalysisRes
                 ? `<button class="nv-btn-plain nv-btn-sm" onclick="openRecentReanalysisJob('${esc(r.id)}')">결과 보기</button>`
                 : `<span style="font-size:11.5px;color:var(--nv-system-green);font-weight:600;">완료</span>`)
-            : `<span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;"><span style="font-size:11.5px;color:var(--nv-system-red);font-weight:600;">실패</span>${r.payload ? `<button class="nv-btn-plain nv-btn-sm" onclick="retryFailedBgJob('${esc(r.id)}')">재시도</button>` : ""}</span>`;
+            : `<span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;"><span style="font-size:11.5px;color:var(--nv-system-red);font-weight:600;">실패</span><button class="nv-btn-plain nv-btn-sm" onclick="retryFailedBgJob('${esc(r.id)}')">재시도</button></span>`;
           const errLine = (!r.ok && r.error)
             ? `<div style="font-size:11px;color:var(--nv-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">${esc(r.error)}</div>`
             : "";
@@ -4682,6 +4702,7 @@
           `);
         });
       }
+
       if (!blocks.length) {
         listEl.innerHTML = `<div class="nv-empty" style="padding:20px;"><div class="nv-empty-sub">진행 중인 작업이 없습니다.</div></div>`;
       } else {
@@ -4690,229 +4711,285 @@
     }
 
     function enqueueBgJob(jobSpec) {
+      const jobId = "job_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
       const job = {
-        id: "job_" + (bgJobMgr.nextId++),
+        id: jobId,
         type: jobSpec.type,
         label: jobSpec.label || jobSpec.type,
-        payload: jobSpec.payload || {},
-        retries: 0
+        payload: jobSpec.payload || {}
+      };
+      bgJobMgr.localMeta[jobId] = {
+        type: job.type,
+        payload: job.payload
       };
       if (isPriorityBgJob(job.type)) {
         let insertIdx = 0;
-        while (insertIdx < bgJobMgr.pending.length && isPriorityBgJob(bgJobMgr.pending[insertIdx].type)) {
+        while (insertIdx < bgJobMgr.outbox.length && isPriorityBgJob(bgJobMgr.outbox[insertIdx].type)) {
           insertIdx++;
         }
-        bgJobMgr.pending.splice(insertIdx, 0, job);
+        bgJobMgr.outbox.splice(insertIdx, 0, job);
       } else {
-        bgJobMgr.pending.push(job);
+        bgJobMgr.outbox.push(job);
       }
-      persistPendingJobs(Boolean(bgJobMgr.active && bgJobMgr.active.retrying));
+      persistBgOutbox();
       syncBusyIndicator();
-      processBgJobQueue();
-      return job.id;
+      flushBgOutbox();
+      return jobId;
     }
 
-    function resumeBgJobQueue() {
-      if (!appState.secretKey) return;
-      if (bgJobMgr.active && bgJobMgr.active.retrying && bgJobMgr.retryTimer) {
-        clearTimeout(bgJobMgr.retryTimer);
-        bgJobMgr.retryTimer = null;
-        const job = bgJobMgr.active;
-        job.retrying = false;
-        persistPendingJobs(false);
-        syncBusyIndicator();
-        executeActiveBgJob(job);
-        return;
-      }
-      if (bgJobMgr.pending.length && !bgJobMgr.active) {
-        processBgJobQueue();
-      }
-    }
+    function flushBgOutbox() {
+      if (bgJobMgr.flushingOutbox || !bgJobMgr.outbox.length || !appState.secretKey) return;
+      bgJobMgr.flushingOutbox = true;
+      const job = bgJobMgr.outbox[0];
 
-    function processBgJobQueue() {
-      if (bgJobMgr.active || !bgJobMgr.pending.length || !appState.secretKey) {
-        syncBusyIndicator();
-        return;
-      }
-      const job = bgJobMgr.pending.shift();
-      job.retries = job.retries || 0;
-      job.retrying = false;
-      bgJobMgr.active = job;
-      persistPendingJobs(false);
-      syncBusyIndicator();
-      executeActiveBgJob(job);
-    }
-
-    function executeActiveBgJob(job) {
-      const finishJob = (ok, extra) => {
-        if (bgJobMgr.retryTimer) {
-          clearTimeout(bgJobMgr.retryTimer);
-          bgJobMgr.retryTimer = null;
-        }
-        bgJobMgr.recent.unshift(Object.assign({
-          id: job.id,
-          type: job.type,
-          label: job.label,
-          ok: ok,
-          at: Date.now()
-        }, extra || {}));
-        if (bgJobMgr.recent.length > 15) bgJobMgr.recent.length = 15;
-        bgJobMgr.active = null;
-        syncBusyIndicator();
-        processBgJobQueue();
-      };
-
-      const handleFail = (err, errPrefix) => {
-        const errMsg = String(err && err.message || err || "알 수 없는 오류");
-        const retriesDone = job.retries || 0;
-        if (!isNonRetryableBgError(errMsg) && retriesDone < BG_MAX_RETRIES) {
-          job.retries = retriesDone + 1;
-          job.retrying = true;
-          job.lastError = errMsg;
-          const delayMs = BG_RETRY_DELAYS[Math.min(job.retries - 1, BG_RETRY_DELAYS.length - 1)];
-          persistPendingJobs(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          bgJobMgr.flushingOutbox = false;
+          bgJobMgr.outbox = bgJobMgr.outbox.filter(o => o.id !== job.id);
+          persistBgOutbox();
+          if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
           syncBusyIndicator();
-          bgJobMgr.retryTimer = setTimeout(() => {
-            bgJobMgr.retryTimer = null;
-            if (bgJobMgr.active !== job) return;
-            job.retrying = false;
-            persistPendingJobs(false);
-            syncBusyIndicator();
-            executeActiveBgJob(job);
-          }, delayMs);
-          return;
-        }
-        showBanner(`${errPrefix}: ${errMsg}`);
-        finishJob(false, { error: errMsg, payload: job.payload });
-      };
+          if (bgJobMgr.outbox.length) {
+            flushBgOutbox();
+          } else {
+            kickServerWorker();
+            scheduleServerJobPoll();
+          }
+        })
+        .withFailureHandler(() => {
+          bgJobMgr.flushingOutbox = false;
+          syncBusyIndicator();
+          scheduleServerJobPoll();
+        })
+        .webAppEnqueueJob(appState.secretKey, job);
+    }
 
-      const p = job.payload;
-      if (job.type === "translate" || job.type === "retranslate") {
-        google.script.run
-          .withSuccessHandler(res => {
-            ingestServerPayload(res);
-            if (job.type === "translate") {
-              const ta = document.getElementById("inputSentenceArea");
-              const curText = (ta?.value || "").trim();
-              const stillSameDraft = curText === p.text || curText === String(res.example || "").trim();
-              if (stillSameDraft) {
-                appState.draftQRow = res.qRow;
-                if (ta && res.example) ta.value = res.example;
-                renderDraftTiles();
-                const box = document.getElementById("inputTranslationBox");
-                if (box) {
-                  box.style.display = "block";
-                  box.innerHTML = `
-                    <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:4px;">저장됨</div>
-                    <div class="nv-translation-line">${esc(res.translation)}</div>
-                    <div class="nv-notes-line">${formatNotesWithPinyin(res.explanation)}</div>
-                  `;
-                }
-              }
-              if (appState.activeTab === "input") renderRecentHistory();
-            } else {
-              appState.reviewShowNotes = true;
-              renderCurrentPage(true);
-            }
-            showBanner(`${job.label} 완료`);
-            finishJob(true);
-          })
-          .withFailureHandler(err => handleFail(err, `${job.label} 오류`))
-          .webAppTranslateExample(appState.secretKey, p.text, p.qRow || 0);
-      } else if (job.type === "register") {
-        google.script.run
-          .withSuccessHandler(res => {
-            ingestServerPayload(res);
-            if (p.fromDraft) {
-              const ta = document.getElementById("inputSentenceArea");
-              const curText = (ta?.value || "").trim();
-              if (!curText || curText === p.example || curText === String(res.example || "").trim()) {
-                appState.draftQRow = p.clearAfter ? 0 : res.qRow;
-                if (p.clearAfter && ta) {
-                  ta.value = "";
-                  resizeInputSentenceArea();
-                } else if (ta && res.example) {
-                  ta.value = res.example;
-                }
-                const fb = document.getElementById("registeredFeedbackBox");
-                if (fb && res.chars && res.chars.length) {
-                  fb.style.display = "block";
-                  fb.innerHTML = `
-                    <div class="nv-grouped-list" style="padding:12px 16px;">
-                      <div style="font-size:13px;font-weight:700;color:var(--nv-system-green);margin-bottom:8px;">등록 완료 (${esc(res.chars.join(""))})</div>
-                      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                        ${res.chars.map(c => `<button class="nv-char-key nv-zh-simp" onclick="openSeriesSheet(['${c}'], ${JSON.stringify(res.chars).replace(/"/g, "'")})">${esc(c)}</button>`).join("")}
-                      </div>
-                    </div>
-                  `;
-                }
-              }
-            }
-            if (p.recentQRow) delete appState.recentSelectedChars[p.recentQRow];
-            if (appState.activeTab === "input") {
-              renderDraftTiles();
-              renderRecentHistory();
-            } else {
-              renderCurrentPage(true);
-            }
-            showBanner(`${job.label} 완료`);
-            finishJob(true);
-          })
-          .withFailureHandler(err => handleFail(err, `${job.label} 오류`))
-          .webAppRegisterChars(appState.secretKey, p.chars, p.example || "", p.qRow || 0, p.choiceMap || {});
-      } else if (job.type === "fillGroup") {
-        google.script.run
-          .withSuccessHandler(res => {
-            ingestServerPayload(res);
-            renderCurrentPage(true);
-            if (res && res.errorCount > 0) {
-              showBanner(`[${p.rootChar}] ${res.filledCount || 0}자 완료 · ${res.errorCount}자 실패`, { duration: 3600 });
-            } else if (res && res.timedOut) {
-              showBanner(`[${p.rootChar}] ${res.filledCount || 0}자 완료 (시간 초과로 일부 남음)`, { duration: 3600 });
-            } else {
-              showBanner(`[${p.rootChar}] 분석 완료`);
-            }
-            finishJob(true);
-          })
-          .withFailureHandler(err => handleFail(err, `[${p.rootChar}] 분석 오류`))
-          .webAppFillGroup(appState.secretKey, p.rootChar);
-      } else if (job.type === "reanalyze") {
-        google.script.run
-          .withSuccessHandler(result => {
-            const target = p.target;
-            const sheetOpen = document.getElementById("reanalysisSheet")?.classList.contains("is-open");
-            if (sheetOpen && activeCharAction && activeCharAction.rowNum === target.rowNum) {
-              renderCharacterReanalysisResult(result, target);
-            } else {
-              showBanner(`${target.char} 재분석 완료`, {
-                actionLabel: "결과 보기",
-                duration: 4500,
-                onAction: () => {
-                  activeCharAction = target;
-                  renderCharacterReanalysisResult(result, target);
-                  document.getElementById("reanalysisSheet")?.classList.add("is-open");
-                }
-              });
-            }
-            finishJob(true, { result: result, target: target });
-          })
-          .withFailureHandler(err => handleFail(err, `${p.target?.char || "한자"} 재분석 오류`))
-          .webAppReanalyzeCharacter(appState.secretKey, p.target.root, p.target.rowNum);
-      } else if (job.type === "deleteExample") {
-        google.script.run
-          .withSuccessHandler(res => {
-            if (res) ingestServerPayload(res);
-            renderCurrentPage(true);
-            showBanner(res && res.rowDeleted ? "1글자 예문 기록 삭제 완료 (해성계 유지)" : "예문 삭제 완료 (해성계 복습 유지)");
-            finishJob(true);
-          })
-          .withFailureHandler(err => handleFail(err, "예문 삭제 오류"))
-          .webAppDeleteExample(appState.secretKey, p.qRow);
-      } else {
-        finishJob(false);
+    function kickServerWorker() {
+      if (bgJobMgr.kickingWorker || !appState.secretKey) return;
+      if (document.visibilityState !== "visible") return;
+      if (!bgJobMgr.pending.length && !bgJobMgr.active) return;
+      bgJobMgr.kickingWorker = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          bgJobMgr.kickingWorker = false;
+          if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
+        })
+        .withFailureHandler(() => {
+          bgJobMgr.kickingWorker = false;
+        })
+        .webAppKickWorker(appState.secretKey);
+    }
+
+    function scheduleServerJobPoll() {
+      if (bgJobMgr.pollingTimer) return;
+      const hasWork = Boolean(bgJobMgr.active || bgJobMgr.pending.length || bgJobMgr.outbox.length);
+      if (!hasWork) return;
+      bgJobMgr.pollingTimer = setTimeout(() => {
+        bgJobMgr.pollingTimer = null;
+        if (document.visibilityState !== "visible") return;
+        if (bgJobMgr.outbox.length) flushBgOutbox();
+        pollServerJobsNow();
+      }, 3500);
+    }
+
+    function stopServerJobPoll() {
+      if (bgJobMgr.pollingTimer) {
+        clearTimeout(bgJobMgr.pollingTimer);
+        bgJobMgr.pollingTimer = null;
       }
     }
 
+    function pollServerJobsNow() {
+      if (bgJobMgr.pollingInFlight || !appState.secretKey) return;
+      bgJobMgr.pollingInFlight = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          bgJobMgr.pollingInFlight = false;
+          if (res && res.serverJobs) {
+            ingestServerJobs(res.serverJobs, false);
+            if (!res.serverJobs.active && res.serverJobs.pending && res.serverJobs.pending.length) {
+              kickServerWorker();
+            }
+          }
+          scheduleServerJobPoll();
+        })
+        .withFailureHandler(() => {
+          bgJobMgr.pollingInFlight = false;
+          scheduleServerJobPoll();
+        })
+        .webAppGetJobStatus(appState.secretKey);
+    }
+
+    function silentSyncAfterJobs(newlyDoneList) {
+      if (bgJobMgr.syncingAfterDone || !appState.secretKey) return;
+      bgJobMgr.syncingAfterDone = true;
+      google.script.run
+        .withSuccessHandler(data => {
+          bgJobMgr.syncingAfterDone = false;
+          if (data) ingestServerPayload(data);
+          if (data && data.serverJobs) {
+            bgJobMgr.lastSyncedCompletedAt = Math.max(bgJobMgr.lastSyncedCompletedAt, data.serverJobs.lastCompletedAt || 0);
+          }
+
+          if (Array.isArray(newlyDoneList)) {
+            newlyDoneList.forEach(r => applyCompletedJobToDraftUi(r));
+          }
+
+          if (appState.activeTab === "input") {
+            renderDraftTiles();
+            renderRecentHistory();
+          } else if (appState.activeTab === "review" && audioCtl.playing) {
+            appState.staleTabs.review = true;
+          } else {
+            renderCurrentPage(true);
+          }
+        })
+        .withFailureHandler(() => {
+          bgJobMgr.syncingAfterDone = false;
+        })
+        .webAppGetInitData(appState.secretKey);
+    }
+
+    function applyCompletedJobToDraftUi(rec) {
+      if (!rec || !rec.ok || !rec.result) return;
+      const meta = bgJobMgr.localMeta[rec.id];
+      const p = meta ? meta.payload : null;
+      const res = rec.result;
+
+      if (rec.type === "translate") {
+        const ta = document.getElementById("inputSentenceArea");
+        const curText = (ta?.value || "").trim();
+        const stillSameDraft = curText && ((p && curText === p.text) || curText === String(res.example || "").trim());
+        if (stillSameDraft) {
+          appState.draftQRow = res.qRow || 0;
+          if (ta && res.example) ta.value = res.example;
+          const box = document.getElementById("inputTranslationBox");
+          if (box) {
+            box.style.display = "block";
+            box.innerHTML = `
+              <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:4px;">저장됨</div>
+              <div class="nv-translation-line">${esc(res.translation || "")}</div>
+              <div class="nv-notes-line">${formatNotesWithPinyin(res.explanation || "")}</div>
+            `;
+          }
+        }
+      } else if (rec.type === "retranslate") {
+        appState.reviewShowNotes = true;
+      } else if (rec.type === "register") {
+        if (p && p.recentQRow) delete appState.recentSelectedChars[p.recentQRow];
+        if (p && p.fromDraft) {
+          const ta = document.getElementById("inputSentenceArea");
+          const curText = (ta?.value || "").trim();
+          if (!curText || curText === p.example || curText === String(res.example || "").trim()) {
+            appState.draftQRow = p.clearAfter ? 0 : (res.qRow || 0);
+            if (p.clearAfter && ta) {
+              ta.value = "";
+              resizeInputSentenceArea();
+            } else if (ta && res.example) {
+              ta.value = res.example;
+            }
+            const fb = document.getElementById("registeredFeedbackBox");
+            if (fb && res.chars && res.chars.length) {
+              fb.style.display = "block";
+              fb.innerHTML = `
+                <div class="nv-grouped-list" style="padding:12px 16px;">
+                  <div style="font-size:13px;font-weight:700;color:var(--nv-system-green);margin-bottom:8px;">등록 완료 (${esc(res.chars.join(""))})</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    ${res.chars.map(c => `<button class="nv-char-key nv-zh-simp" onclick="openSeriesSheet(['${c}'], ${JSON.stringify(res.chars).replace(/"/g, "'")})">${esc(c)}</button>`).join("")}
+                  </div>
+                </div>
+              `;
+            }
+          }
+        }
+      }
+    }
+
+    function ingestServerJobs(serverJobs, isInitial) {
+      if (!serverJobs) return;
+      bgJobMgr.active = serverJobs.active || null;
+      bgJobMgr.pending = Array.isArray(serverJobs.pending) ? serverJobs.pending : [];
+      bgJobMgr.recent = Array.isArray(serverJobs.recent) ? serverJobs.recent : [];
+
+      if (isInitial) {
+        bgJobMgr.recent.forEach(r => { if (r && r.id) bgJobMgr.knownFinishedIds.add(r.id); });
+        bgJobMgr.lastSyncedCompletedAt = Math.max(bgJobMgr.lastSyncedCompletedAt, serverJobs.lastCompletedAt || 0);
+        syncBusyIndicator();
+        if (bgJobMgr.outbox.length) flushBgOutbox();
+        if (bgJobMgr.active || bgJobMgr.pending.length) {
+          if (!bgJobMgr.active && bgJobMgr.pending.length) kickServerWorker();
+          scheduleServerJobPoll();
+        }
+        return;
+      }
+
+      const newlyDone = [];
+      const newlyFailed = [];
+      bgJobMgr.recent.forEach(r => {
+        if (!r || !r.id || bgJobMgr.knownFinishedIds.has(r.id)) return;
+        bgJobMgr.knownFinishedIds.add(r.id);
+        if (r.ok) newlyDone.push(r);
+        else newlyFailed.push(r);
+      });
+
+      const needsSheetSync = (serverJobs.lastCompletedAt || 0) > bgJobMgr.lastSyncedCompletedAt ||
+        newlyDone.some(r => r.type !== "reanalyze");
+
+      if (needsSheetSync) {
+        bgJobMgr.lastSyncedCompletedAt = Math.max(bgJobMgr.lastSyncedCompletedAt, serverJobs.lastCompletedAt || 0);
+        silentSyncAfterJobs(newlyDone);
+      }
+
+      newlyDone.forEach(r => {
+        if (r.type === "reanalyze" && r.result) {
+          const target = r.result.target;
+          const analysis = r.result.result;
+          const sheetOpen = document.getElementById("reanalysisSheet")?.classList.contains("is-open");
+          if (sheetOpen && activeCharAction && target && activeCharAction.rowNum === target.rowNum) {
+            renderCharacterReanalysisResult(analysis, target);
+          } else if (target && analysis) {
+            showBanner(`${target.char} 재분석 완료`, {
+              actionLabel: "결과 보기",
+              duration: 4500,
+              onAction: () => {
+                activeCharAction = target;
+                renderCharacterReanalysisResult(analysis, target);
+                document.getElementById("reanalysisSheet")?.classList.add("is-open");
+              }
+            });
+          }
+        } else if (r.type === "fillGroup" && r.result) {
+          const fr = r.result;
+          if (fr.errorCount > 0) {
+            showBanner(`[${fr.root}] ${fr.filledCount || 0}자 완료 · ${fr.errorCount}자 실패`, { duration: 3600 });
+          } else {
+            showBanner(`[${fr.root}] 분석 완료`);
+          }
+        } else if (r.type === "deleteExample" && r.result) {
+          showBanner(r.result.rowDeleted ? "1글자 예문 기록 삭제 완료 (해성계 유지)" : "예문 삭제 완료 (해성계 복습 유지)");
+        } else {
+          showBanner(`${r.label} 완료`);
+        }
+      });
+
+      if (newlyFailed.length) {
+        const f = newlyFailed[0];
+        showBanner(`${f.label} 실패: ${f.error || "오류"}`, { duration: 3600 });
+      }
+
+      syncBusyIndicator();
+      if (bgJobMgr.active || bgJobMgr.pending.length || bgJobMgr.outbox.length) {
+        scheduleServerJobPoll();
+      } else {
+        stopServerJobPoll();
+      }
+    }
+
+    function onAppResumeSync() {
+      if (!appState.secretKey) return;
+      if (bgJobMgr.outbox.length) flushBgOutbox();
+      pollServerJobsNow();
+    }
     function esc(s) {
       return String(s || "")
         .replace(/&/g, "&amp;")
@@ -4977,7 +5054,7 @@
             setBusyState(false);
             document.getElementById("authGate")?.classList.remove("is-open");
             if (data) ingestServerPayload(data);
-            if (bgJobMgr.pending.length && !bgJobMgr.active) processBgJobQueue();
+            if (data && data.serverJobs) ingestServerJobs(data.serverJobs, isInitial); else if (bgJobMgr.outbox.length) flushBgOutbox();
             if (isInitial && INITIAL_TEXT) {
               switchTab("input");
               const ta = document.getElementById("inputSentenceArea");
@@ -7638,11 +7715,11 @@
       window.addEventListener("resize", resizeInputSentenceArea, { passive: true });
       window.addEventListener("pagehide", flushPendingReviewCommit);
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") resumeBgJobQueue();
+        if (document.visibilityState === "visible") onAppResumeSync();
       });
-      window.addEventListener("pageshow", resumeBgJobQueue);
-      window.addEventListener("online", resumeBgJobQueue);
-      restorePendingJobs();
+      window.addEventListener("pageshow", onAppResumeSync);
+      window.addEventListener("online", onAppResumeSync);
+      restoreBgOutbox();
       syncBusyIndicator();
       resizeInputSentenceArea();
 
