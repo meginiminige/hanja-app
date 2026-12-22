@@ -2937,7 +2937,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:0.5px solid var(--nv-separator);">
       <span id="jobQueuePopoverTitle" style="font-size:14px;font-weight:700;">작업 대기열</span>
       <div style="display:inline-flex;align-items:center;gap:4px;">
-        <button id="jobQueueRefreshBtn" class="nv-btn-plain" onclick="refreshBgJobQueue()" title="대기열 유지하고 상태·실행 복구">리프레시</button>
+        <button id="jobQueueResetBtn" class="nv-btn-plain" style="color:var(--nv-system-red);" onclick="resetBgJobQueue()" title="멈춘 작업 대기열 초기화">초기화</button>
         <button class="nv-btn-plain" onclick="toggleJobQueuePopover(false)">닫기</button>
       </div>
     </div>
@@ -3694,7 +3694,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppResetJobQueue"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4634,33 +4634,35 @@
         .webAppRetryJob(appState.secretKey, jobId);
     }
 
-    let _refreshingJobs = false;
-function refreshBgJobQueue() {
-  if (_refreshingJobs || !appState.secretKey) return;
-  _refreshingJobs = true;
-  stopServerJobPoll();
-  syncBusyIndicator();
-  showBanner("대기열 상태 확인 및 복구 중…");
+    let _resettingJobs = false;
+    function resetBgJobQueue() {
+      if (_resettingJobs || !appState.secretKey) return;
+      _resettingJobs = true;
+      stopServerJobPoll();
+      bgJobMgr.outbox = [];
+      persistBgOutbox();
+      bgJobMgr.active = null;
+      bgJobMgr.pending = [];
+      bgJobMgr.flushingOutbox = false;
+      bgJobMgr.kickingWorker = false;
+      bgJobMgr.syncingAfterDone = false;
+      syncBusyIndicator();
+      showBanner("작업 대기열 초기화 중…");
 
-  google.script.run
-    .withSuccessHandler(res => {
-      _refreshingJobs = false;
-      if (bgJobMgr.outbox.length) flushBgOutbox();
-      if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
-      kickServerWorker();
-      scheduleServerJobPoll();
-      syncBusyIndicator();
-      const rec = res && res.recoveredCount ? ` (${res.recoveredCount}건 복구)` : "";
-      showBanner(`대기열 리프레시 완료${rec}`);
-    })
-    .withFailureHandler(err => {
-      _refreshingJobs = false;
-      scheduleServerJobPoll();
-      syncBusyIndicator();
-      showBanner("리프레시 오류: " + (err && err.message || err));
-    })
-    .webAppRefreshJobQueue(appState.secretKey);
-}
+      google.script.run
+        .withSuccessHandler(res => {
+          _resettingJobs = false;
+          if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
+          syncBusyIndicator();
+          showBanner(`대기열 초기화 완료 (${res && res.clearedCount ? res.clearedCount + "건 정리" : "정상"})`);
+        })
+        .withFailureHandler(err => {
+          _resettingJobs = false;
+          syncBusyIndicator();
+          showBanner("초기화 오류: " + (err && err.message || err));
+        })
+        .webAppResetJobQueue(appState.secretKey);
+    }
 
     function openRecentReanalysisJob(jobId) {
       const rec = bgJobMgr.recent.find(r => r.id === jobId);
@@ -4947,8 +4949,14 @@ function refreshBgJobQueue() {
       bgJobMgr.pending = Array.isArray(serverJobs.pending) ? serverJobs.pending : [];
       bgJobMgr.recent = Array.isArray(serverJobs.recent) ? serverJobs.recent : [];
 
+      try {
+        const savedIds = JSON.parse(localStorage.getItem("nv_seen_job_ids_v1") || "[]");
+        if (Array.isArray(savedIds)) savedIds.forEach(id => bgJobMgr.knownFinishedIds.add(id));
+      } catch (e) {}
+
       if (isInitial) {
         bgJobMgr.recent.forEach(r => { if (r && r.id) bgJobMgr.knownFinishedIds.add(r.id); });
+        try { localStorage.setItem("nv_seen_job_ids_v1", JSON.stringify(Array.from(bgJobMgr.knownFinishedIds).slice(-100))); } catch (e) {}
         bgJobMgr.lastSyncedCompletedAt = Math.max(bgJobMgr.lastSyncedCompletedAt, serverJobs.lastCompletedAt || 0);
         syncBusyIndicator();
         if (bgJobMgr.outbox.length) flushBgOutbox();
@@ -4967,6 +4975,7 @@ function refreshBgJobQueue() {
         if (r.ok) newlyDone.push(r);
         else newlyFailed.push(r);
       });
+      try { localStorage.setItem("nv_seen_job_ids_v1", JSON.stringify(Array.from(bgJobMgr.knownFinishedIds).slice(-100))); } catch (e) {}
 
       const needsSheetSync = (serverJobs.lastCompletedAt || 0) > bgJobMgr.lastSyncedCompletedAt ||
         newlyDone.some(r => r.type !== "reanalyze");
@@ -5188,14 +5197,22 @@ function refreshBgJobQueue() {
       }
       if (data.starChars) appState.starChars = new Set(data.starChars);
       if (data.mainChars) appState.mainChars = new Set(data.mainChars);
-      if (data.queueItems) appState.queue = data.queueItems;
-      if (Array.isArray(appState.reviewShuffledOrder) && appState.reviewShuffledOrder.length) {
-        const activeRows = new Set(appState.queue.map(it => it.qRow));
-        const pruned = appState.reviewShuffledOrder.filter(r => activeRows.has(r));
-        appState.reviewShuffledOrder = pruned.length ? pruned : null;
-        if (pruned.length) localStorage.setItem("nv_review_shuffle_v1", JSON.stringify(pruned));
-        else localStorage.removeItem("nv_review_shuffle_v1");
+      if (data.queueItems) {
+        appState.queue = data.queueItems;
+        if (Array.isArray(appState.reviewShuffledOrder) && appState.reviewShuffledOrder.length) {
+          const activeRows = new Set(appState.queue.map(it => it.qRow));
+          const pruned = appState.reviewShuffledOrder.filter(r => activeRows.has(r));
+          appState.reviewShuffledOrder = pruned.length ? pruned : null;
+          if (pruned.length) localStorage.setItem("nv_review_shuffle_v1", JSON.stringify(pruned));
+          else localStorage.removeItem("nv_review_shuffle_v1");
+        }
       }
+      const orderBtn = document.getElementById("reviewOrderBtn");
+      if (orderBtn) orderBtn.textContent = appState.reviewReverse ? "최신순" : "오래된순";
+      document.getElementById("queueShuffleBtn")?.classList.toggle(
+        "is-active",
+        Boolean(appState.reviewShuffledOrder && appState.reviewShuffledOrder.length)
+      );
       if (data.recentItems) appState.recent = data.recentItems;
       if (Array.isArray(data.bookmarks)) {
         appState.bookmarks = data.bookmarks;
@@ -5311,8 +5328,8 @@ function refreshBgJobQueue() {
         rest[j] = tmp;
       }
       appState.reviewShuffledOrder = [currentItem.qRow].concat(rest.map(it => it.qRow));
-      appState.reviewIndex = 0;
       localStorage.setItem("nv_review_shuffle_v1", JSON.stringify(appState.reviewShuffledOrder));
+      appState.reviewIndex = 0;
       document.getElementById("queueShuffleBtn")?.classList.add("is-active");
       renderReviewPage(true);
       renderMacSidebarQueue();
@@ -5324,8 +5341,8 @@ function refreshBgJobQueue() {
     function toggleReviewOrder() {
       appState.reviewShuffledOrder = null;
       localStorage.removeItem("nv_review_shuffle_v1");
-      localStorage.setItem("nv_review_reverse", appState.reviewReverse ? "1" : "0");
       appState.reviewReverse = !appState.reviewReverse;
+      localStorage.setItem("nv_review_reverse", appState.reviewReverse ? "1" : "0");
       appState.reviewIndex = 0;
       appState.reviewSelectedChar = "";
       document.getElementById("queueShuffleBtn")?.classList.remove("is-active");
@@ -6295,12 +6312,6 @@ function refreshBgJobQueue() {
           if (txt && ta) {
             ta.value = txt;
             resizeInputSentenceArea();
-            const orderBtn = document.getElementById("reviewOrderBtn");
-            if (orderBtn) orderBtn.textContent = appState.reviewReverse ? "최신순" : "오래된순";
-            document.getElementById("queueShuffleBtn")?.classList.toggle(
-              "is-active",
-              Boolean(appState.reviewShuffledOrder && appState.reviewShuffledOrder.length)
-            );
             appState.draftQRow = 0;
             renderDraftTiles();
             return;
