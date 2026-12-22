@@ -906,6 +906,18 @@
     .nv-btn-plain.is-on {
       background: var(--nv-accent-tint);
     }
+    .nv-shuffle-btn {
+      width: 28px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0;
+      border-radius: 50%;
+      justify-content: center;
+    }
+    .nv-shuffle-btn.is-active {
+      background: var(--nv-accent);
+      color: var(--nv-accent-contrast);
+    }
     .nv-btn-sm {
       min-height: 26px;
       padding: 0 var(--nv-sp-2);
@@ -916,15 +928,10 @@
 
     /* Accordion Disclosure */
     .nv-disclosure {
-      display: grid;
-      grid-template-rows: 0fr;
-      opacity: 0;
-      transition: grid-template-rows var(--nv-dur-base) var(--nv-ease-spring),
-                  opacity var(--nv-dur-fast) var(--nv-ease-std);
+      display: none;
     }
     .nv-disclosure.is-open {
-      grid-template-rows: 1fr;
-      opacity: 1;
+      display: block;
     }
     .nv-disclosure-inner { overflow: hidden; }
 
@@ -2916,7 +2923,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:0.5px solid var(--nv-separator);">
       <span id="queuePopoverTitle" style="font-size:14px;font-weight:700;">대기열</span>
       <div style="display:inline-flex;align-items:center;gap:4px;">
-        <button id="queueShuffleBtn" class="nv-btn-plain" onclick="shuffleReviewQueue()" title="현재 예문 유지하고 나머지 셔플" aria-label="셔플">
+        <button id="queueShuffleBtn" class="nv-btn-plain nv-shuffle-btn" onclick="shuffleReviewQueue()" title="현재 예문 유지하고 나머지 셔플" aria-label="셔플">
           <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
         </button>
         <button class="nv-btn-plain" onclick="toggleQueuePopover(false)">완료</button>
@@ -3754,12 +3761,12 @@
       "儿":"어진사람인발","入":"들 입","冂":"멀 경 몸","凵":"위튼입구 몸","匚":"터진입구 몸","匸":"감출 혜 몸",
       "厶":"사사 사","士":"선비 사","夂":"뒤져올 치","夊":"천천히 걸을 쇠","尢":"절름발이 왕","屮":"왼손 좌",
       "巛":"개미허리","己":"몸 기","廴":"민책받침 (길게 걸을 인)","廾":"스물입발","弋":"주살 익","彐":"튼가로왈",
-      "支":"지탱할 지","文":"글월 문","斗":"말 두","斤":"도끼 근","比":"견줄 비","氏":"각시 씨","玄":"검을 현",
+      "支":"지탱할 지","文":"글월 문","斗":"말 두","比":"견줄 비","氏":"각시 씨","玄":"검을 현",
       "禸":"짐승발자국 유","癶":"필 발 머리","耂":"늙을 로 엄","耒":"쟁기 뢰","聿":"붓 율","臣":"신하 신",
       "自":"스스로 자","至":"이를 지","臼":"절구 구","舌":"혀 설","舛":"어그러질 천","艮":"간괘 간","襾":"덮을 아",
       "隶":"미칠 이","齐":"가지런할 제","齊":"가지런할 제","黾":"맹꽁이 맹","黽":"맹꽁이 맹","鼎":"솥 정",
-      "鼓":"북 고","鼠":"쥐 서","鼻":"코 비","龟":"거북 귀","龜":"거북 귀","龠":"피리 약","虍":"범호 엄",
-      "包":"쌀 포","分":"나눌 분","非":"아닐 비","革":"가죽 혁","合":"합할 합","各":"각각 각","令":"하여금 령"
+      "鼓":"북 고","鼠":"쥐 서","鼻":"코 비","龟":"거북 귀","龜":"거북 귀","龠":"피리 약",
+      "包":"쌀 포","分":"나눌 분","合":"합할 합","各":"각각 각","令":"하여금 령"
     };
 
     const DEFAULT_PREFS = {
@@ -4235,7 +4242,6 @@
       const cur = getStoredThemeMode();
       const next = cur === "auto" ? "light" : (cur === "light" ? "dark" : "auto");
       setThemeMode(next);
-      showBanner(next === "auto" ? "시스템 테마" : (next === "dark" ? "다크 모드" : "라이트 모드"));
     }
 
     /* Stroke Animation Controller */
@@ -4438,7 +4444,6 @@
           });
         }
       }
-      showBanner(appState.strokeAuto ? "획순 자동 재생 켜짐" : "획순 자동 재생 꺼짐");
     }
 
     function syncStrokeControls() {
@@ -4575,7 +4580,6 @@
       if (next) {
         toggleQueuePopover(false);
         toggleOverflowMenu(false);
-        toggleJobQueuePopover(false);
         renderJobQueuePopover();
       }
       pop.classList.toggle("is-open", next);
@@ -4925,7 +4929,6 @@
 
     function syncFromServer() {
       flushPendingReviewCommit();
-      showBanner("시트 동기화 중…");
       fetchInitData(false);
     }
 
@@ -5101,14 +5104,12 @@
       }
       appState.reviewShuffledOrder = [currentItem.qRow].concat(rest.map(it => it.qRow));
       appState.reviewIndex = 0;
-      const btn = document.getElementById("reviewOrderBtn");
-      if (btn) btn.textContent = "셔플됨";
+      document.getElementById("queueShuffleBtn")?.classList.add("is-active");
       renderReviewPage(true);
       renderMacSidebarQueue();
       if (document.getElementById("queuePopover")?.classList.contains("is-open")) {
         renderQueuePopover();
       }
-      showBanner("현재 예문을 1번으로 두고 나머지를 셔플했습니다.");
     }
 
     function toggleReviewOrder() {
@@ -5116,6 +5117,7 @@
       appState.reviewReverse = !appState.reviewReverse;
       appState.reviewIndex = 0;
       appState.reviewSelectedChar = "";
+      document.getElementById("queueShuffleBtn")?.classList.remove("is-active");
       const btn = document.getElementById("reviewOrderBtn");
       if (btn) btn.textContent = appState.reviewReverse ? "최신순" : "오래된순";
       renderReviewPage();
@@ -5386,7 +5388,6 @@
         label: `재번역 · ${shortEx}`,
         payload: { text: item.example, qRow: qRow }
       });
-      showBanner("재번역이 대기열에 추가되었습니다.");
     }
 
     function deleteExampleItem(qRow) {
@@ -5405,7 +5406,6 @@
         label: `예문 삭제 · ${shortEx}`,
         payload: { qRow: qRow }
       });
-      showBanner("예문 삭제가 대기열에 추가되었습니다.");
     }
 
     /* =========================================================================
@@ -5769,7 +5769,7 @@
         disc.classList.add("is-open");
       }
       syncSectionBulkLabel(el ? el.closest(".nv-series-section") : null);
-      refreshSeriesStrip();
+      requestAnimationFrame(() => refreshSeriesStrip());
     }
 
     function toggleAllWordsMeaning(evt, rowId) {
@@ -5832,7 +5832,7 @@
         }
       });
       syncSectionBulkLabel(secEl);
-      refreshSeriesStrip();
+      requestAnimationFrame(() => refreshSeriesStrip());
     }
 
     function toggleSectionRows(btnEl) {
@@ -5957,7 +5957,6 @@
         label: `[${rootChar}] 해성계 일괄 분석`,
         payload: { rootChar: rootChar }
       });
-      showBanner(`[${rootChar}] 분석이 대기열에 추가되었습니다.`);
     }
 
     function confirmMergeSplitGroup(evt, rootChar) {
@@ -6087,7 +6086,6 @@
             resizeInputSentenceArea();
             appState.draftQRow = 0;
             renderDraftTiles();
-            showBanner("붙여넣기 완료");
             return;
           }
         }
@@ -6200,7 +6198,6 @@
           appState.draftQRow = 0;
           appState.draftSelectedChars.clear();
           renderDraftTiles();
-          showBanner(`[${compact}] 단독 등록이 대기열에 추가되었습니다.`);
         });
         return;
       }
@@ -6210,7 +6207,6 @@
         label: `예문 번역 · ${shortEx}`,
         payload: { text: text, qRow: appState.draftQRow }
       });
-      showBanner("번역이 대기열에 추가되었습니다.");
     }
 
     function registerSelectedChars() {
@@ -6235,7 +6231,6 @@
           label: `한자 등록 · ${chars.join("")}`,
           payload: { chars: chars, example: example, qRow: qRowSnap, choiceMap: choiceMap, fromDraft: true, clearAfter: false }
         });
-        showBanner(`한자 등록(${chars.join("")})이 대기열에 추가되었습니다.`);
       });
     }
 
@@ -6371,7 +6366,6 @@
           label: `추가 등록 · ${chars.join("")}`,
           payload: { chars: chars, example: item.example, qRow: qRow, choiceMap: choiceMap, recentQRow: qRow }
         });
-        showBanner(`추가 등록(${chars.join("")})이 대기열에 추가되었습니다.`);
       });
     }
 
@@ -6655,8 +6649,10 @@
         disc.classList.add("is-open");
         item.classList.add("is-open");
         chev?.classList.add("is-open");
-        refreshSeriesStrip();
-        if (g) setTimeout(() => { if (disc.classList.contains("is-open")) attachStrokeObserver(slot); }, 220);
+        requestAnimationFrame(() => {
+          if (g && disc.classList.contains("is-open")) attachStrokeObserver(slot);
+          refreshSeriesStrip();
+        });
       }
     }
 
@@ -6668,7 +6664,6 @@
         appState.staleTabs.all = false;
         renderAllSeries();
       }
-      showBanner(appState.unanalyzedOnly ? "미분석 그룹만 표시" : "전체 그룹 표시");
     }
 
     function renderAllSeries() {
@@ -6810,6 +6805,7 @@
       const listEl = document.getElementById("queuePopoverList");
       const titleEl = document.getElementById("queuePopoverTitle");
       const items = getOrderedQueue();
+      document.getElementById("queueShuffleBtn")?.classList.toggle("is-active", Boolean(appState.reviewShuffledOrder && appState.reviewShuffledOrder.length));
       if (titleEl) titleEl.textContent = `대기열 (${items.length})`;
       if (!listEl) return;
       if (!items.length) {
@@ -7034,7 +7030,6 @@
         label: `한자 재분석 · ${target.char}(${target.root})`,
         payload: { target: target }
       });
-      showBanner(`[${target.char}] 재분석이 백그라운드에서 진행됩니다. (화면 이동 가능)`);
     }
 
     function isCharInGroup(root, ch) {
@@ -7445,6 +7440,7 @@
         closeShortcutsSheet();
         toggleQueuePopover(false);
         toggleOverflowMenu(false);
+        toggleJobQueuePopover(false);
         closeBookmarkSheet();
         finishSeriesChoice(false);
         closeSeriesSheet();
