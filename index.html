@@ -4521,16 +4521,31 @@
     }
 
     const BG_QUEUE_STORAGE_KEY = "nv_bg_job_queue_v1";
+    const BG_MAX_RETRIES = 3;
+    const BG_RETRY_DELAYS = [2000, 4000, 8000];
     const bgJobMgr = {
       active: null,
       pending: [],
       recent: [],
+      retryTimer: null,
       nextId: 1
     };
 
-    function persistPendingJobs() {
+    function isPriorityBgJob(type) {
+      return type === "translate" || type === "retranslate";
+    }
+
+    function isNonRetryableBgError(errMsg) {
+      const s = String(errMsg || "");
+      return /UNAUTHORIZED|이미 삭제되었거나|존재하지 않는|유효하지 않은|찾을 수 없|삭제할 예문이 없|비어 있|한자를 1개 이상/i.test(s);
+    }
+
+    function persistPendingJobs(includeRetryingActive) {
       try {
-        const serializable = bgJobMgr.pending.map(j => ({
+        const list = (includeRetryingActive && bgJobMgr.active)
+          ? [bgJobMgr.active].concat(bgJobMgr.pending)
+          : bgJobMgr.pending;
+        const serializable = list.map(j => ({
           type: j.type,
           label: j.label,
           payload: j.payload
@@ -4549,7 +4564,8 @@
                 id: "job_" + (bgJobMgr.nextId++),
                 type: item.type,
                 label: item.label || item.type,
-                payload: item.payload
+                payload: item.payload,
+                retries: 0
               });
             }
           });
@@ -4587,8 +4603,21 @@
 
     function cancelPendingBgJob(jobId) {
       bgJobMgr.pending = bgJobMgr.pending.filter(j => j.id !== jobId);
-      persistPendingJobs();
+      persistPendingJobs(Boolean(bgJobMgr.active && bgJobMgr.active.retrying));
       syncBusyIndicator();
+    }
+
+    function retryFailedBgJob(jobId) {
+      const idx = bgJobMgr.recent.findIndex(r => r.id === jobId);
+      if (idx === -1) return;
+      const rec = bgJobMgr.recent[idx];
+      if (!rec || !rec.payload) return;
+      bgJobMgr.recent.splice(idx, 1);
+      enqueueBgJob({
+        type: rec.type,
+        label: rec.label,
+        payload: rec.payload
+      });
     }
 
     function openRecentReanalysisJob(jobId) {
@@ -4609,11 +4638,14 @@
 
       const blocks = [];
       if (bgJobMgr.active) {
+        const activeStatus = bgJobMgr.active.retrying
+          ? `재시도 중 (${bgJobMgr.active.retries}/${BG_MAX_RETRIES})`
+          : (bgJobMgr.active.retries > 0 ? `재시도 (${bgJobMgr.active.retries}/${BG_MAX_RETRIES})…` : "처리 중…");
         blocks.push(`
           <div style="padding:6px 10px 2px;font-size:11px;font-weight:700;color:var(--nv-accent);">진행 중</div>
           <div class="nv-job-item">
             <span class="nv-zh-simp" style="font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(bgJobMgr.active.label)}</span>
-            <span style="font-size:11.5px;color:var(--nv-accent);flex-shrink:0;">처리 중…</span>
+            <span style="font-size:11.5px;color:var(--nv-accent);flex-shrink:0;">${activeStatus}</span>
           </div>
         `);
       }
@@ -4635,10 +4667,16 @@
             ? (r.type === "reanalyze" && r.result
                 ? `<button class="nv-btn-plain nv-btn-sm" onclick="openRecentReanalysisJob('${esc(r.id)}')">결과 보기</button>`
                 : `<span style="font-size:11.5px;color:var(--nv-system-green);font-weight:600;">완료</span>`)
-            : `<span style="font-size:11.5px;color:var(--nv-system-red);font-weight:600;">실패</span>`;
+            : `<span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;"><span style="font-size:11.5px;color:var(--nv-system-red);font-weight:600;">실패</span>${r.payload ? `<button class="nv-btn-plain nv-btn-sm" onclick="retryFailedBgJob('${esc(r.id)}')">재시도</button>` : ""}</span>`;
+          const errLine = (!r.ok && r.error)
+            ? `<div style="font-size:11px;color:var(--nv-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">${esc(r.error)}</div>`
+            : "";
           blocks.push(`
             <div class="nv-job-item">
-              <span class="nv-zh-simp" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nv-label-secondary);">${esc(r.label)}</span>
+              <div style="flex:1;min-width:0;">
+                <div class="nv-zh-simp" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nv-label-secondary);">${esc(r.label)}</div>
+                ${errLine}
+              </div>
               ${badge}
             </div>
           `);
@@ -4656,13 +4694,39 @@
         id: "job_" + (bgJobMgr.nextId++),
         type: jobSpec.type,
         label: jobSpec.label || jobSpec.type,
-        payload: jobSpec.payload || {}
+        payload: jobSpec.payload || {},
+        retries: 0
       };
-      bgJobMgr.pending.push(job);
-      persistPendingJobs();
+      if (isPriorityBgJob(job.type)) {
+        let insertIdx = 0;
+        while (insertIdx < bgJobMgr.pending.length && isPriorityBgJob(bgJobMgr.pending[insertIdx].type)) {
+          insertIdx++;
+        }
+        bgJobMgr.pending.splice(insertIdx, 0, job);
+      } else {
+        bgJobMgr.pending.push(job);
+      }
+      persistPendingJobs(Boolean(bgJobMgr.active && bgJobMgr.active.retrying));
       syncBusyIndicator();
       processBgJobQueue();
       return job.id;
+    }
+
+    function resumeBgJobQueue() {
+      if (!appState.secretKey) return;
+      if (bgJobMgr.active && bgJobMgr.active.retrying && bgJobMgr.retryTimer) {
+        clearTimeout(bgJobMgr.retryTimer);
+        bgJobMgr.retryTimer = null;
+        const job = bgJobMgr.active;
+        job.retrying = false;
+        persistPendingJobs(false);
+        syncBusyIndicator();
+        executeActiveBgJob(job);
+        return;
+      }
+      if (bgJobMgr.pending.length && !bgJobMgr.active) {
+        processBgJobQueue();
+      }
     }
 
     function processBgJobQueue() {
@@ -4671,11 +4735,20 @@
         return;
       }
       const job = bgJobMgr.pending.shift();
+      job.retries = job.retries || 0;
+      job.retrying = false;
       bgJobMgr.active = job;
-      persistPendingJobs();
+      persistPendingJobs(false);
       syncBusyIndicator();
+      executeActiveBgJob(job);
+    }
 
+    function executeActiveBgJob(job) {
       const finishJob = (ok, extra) => {
+        if (bgJobMgr.retryTimer) {
+          clearTimeout(bgJobMgr.retryTimer);
+          bgJobMgr.retryTimer = null;
+        }
         bgJobMgr.recent.unshift(Object.assign({
           id: job.id,
           type: job.type,
@@ -4687,6 +4760,30 @@
         bgJobMgr.active = null;
         syncBusyIndicator();
         processBgJobQueue();
+      };
+
+      const handleFail = (err, errPrefix) => {
+        const errMsg = String(err && err.message || err || "알 수 없는 오류");
+        const retriesDone = job.retries || 0;
+        if (!isNonRetryableBgError(errMsg) && retriesDone < BG_MAX_RETRIES) {
+          job.retries = retriesDone + 1;
+          job.retrying = true;
+          job.lastError = errMsg;
+          const delayMs = BG_RETRY_DELAYS[Math.min(job.retries - 1, BG_RETRY_DELAYS.length - 1)];
+          persistPendingJobs(true);
+          syncBusyIndicator();
+          bgJobMgr.retryTimer = setTimeout(() => {
+            bgJobMgr.retryTimer = null;
+            if (bgJobMgr.active !== job) return;
+            job.retrying = false;
+            persistPendingJobs(false);
+            syncBusyIndicator();
+            executeActiveBgJob(job);
+          }, delayMs);
+          return;
+        }
+        showBanner(`${errPrefix}: ${errMsg}`);
+        finishJob(false, { error: errMsg, payload: job.payload });
       };
 
       const p = job.payload;
@@ -4720,10 +4817,7 @@
             showBanner(`${job.label} 완료`);
             finishJob(true);
           })
-          .withFailureHandler(err => {
-            showBanner(`${job.label} 오류: ${err && err.message || err}`);
-            finishJob(false);
-          })
+          .withFailureHandler(err => handleFail(err, `${job.label} 오류`))
           .webAppTranslateExample(appState.secretKey, p.text, p.qRow || 0);
       } else if (job.type === "register") {
         google.script.run
@@ -4764,10 +4858,7 @@
             showBanner(`${job.label} 완료`);
             finishJob(true);
           })
-          .withFailureHandler(err => {
-            showBanner(`${job.label} 오류: ${err && err.message || err}`);
-            finishJob(false);
-          })
+          .withFailureHandler(err => handleFail(err, `${job.label} 오류`))
           .webAppRegisterChars(appState.secretKey, p.chars, p.example || "", p.qRow || 0, p.choiceMap || {});
       } else if (job.type === "fillGroup") {
         google.script.run
@@ -4783,10 +4874,7 @@
             }
             finishJob(true);
           })
-          .withFailureHandler(err => {
-            showBanner(`[${p.rootChar}] 분석 오류: ${err && err.message || err}`);
-            finishJob(false);
-          })
+          .withFailureHandler(err => handleFail(err, `[${p.rootChar}] 분석 오류`))
           .webAppFillGroup(appState.secretKey, p.rootChar);
       } else if (job.type === "reanalyze") {
         google.script.run
@@ -4808,10 +4896,7 @@
             }
             finishJob(true, { result: result, target: target });
           })
-          .withFailureHandler(err => {
-            showBanner(`${p.target?.char || "한자"} 재분석 오류: ${err && err.message || err}`);
-            finishJob(false);
-          })
+          .withFailureHandler(err => handleFail(err, `${p.target?.char || "한자"} 재분석 오류`))
           .webAppReanalyzeCharacter(appState.secretKey, p.target.root, p.target.rowNum);
       } else if (job.type === "deleteExample") {
         google.script.run
@@ -4821,10 +4906,7 @@
             showBanner(res && res.rowDeleted ? "1글자 예문 기록 삭제 완료 (해성계 유지)" : "예문 삭제 완료 (해성계 복습 유지)");
             finishJob(true);
           })
-          .withFailureHandler(err => {
-            showBanner("예문 삭제 오류: " + (err && err.message || err));
-            finishJob(false);
-          })
+          .withFailureHandler(err => handleFail(err, "예문 삭제 오류"))
           .webAppDeleteExample(appState.secretKey, p.qRow);
       } else {
         finishJob(false);
@@ -7556,13 +7638,10 @@
       window.addEventListener("resize", resizeInputSentenceArea, { passive: true });
       window.addEventListener("pagehide", flushPendingReviewCommit);
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && bgJobMgr.pending.length && !bgJobMgr.active) {
-          processBgJobQueue();
-        }
+        if (document.visibilityState === "visible") resumeBgJobQueue();
       });
-      window.addEventListener("pageshow", () => {
-        if (bgJobMgr.pending.length && !bgJobMgr.active) processBgJobQueue();
-      });
+      window.addEventListener("pageshow", resumeBgJobQueue);
+      window.addEventListener("online", resumeBgJobQueue);
       restorePendingJobs();
       syncBusyIndicator();
       resizeInputSentenceArea();
