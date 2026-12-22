@@ -2936,7 +2936,10 @@
   <div id="jobQueuePopover" class="nv-popover" style="left:var(--nv-sp-4);right:auto;transform-origin:top left;width:288px;" role="dialog" aria-label="백그라운드 작업 대기열">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:0.5px solid var(--nv-separator);">
       <span id="jobQueuePopoverTitle" style="font-size:14px;font-weight:700;">작업 대기열</span>
-      <button class="nv-btn-plain" onclick="toggleJobQueuePopover(false)">닫기</button>
+      <div style="display:inline-flex;align-items:center;gap:4px;">
+        <button id="jobQueueResetBtn" class="nv-btn-plain" style="color:var(--nv-system-red);" onclick="resetBgJobQueue()" title="멈춘 작업 대기열 초기화">초기화</button>
+        <button class="nv-btn-plain" onclick="toggleJobQueuePopover(false)">닫기</button>
+      </div>
     </div>
     <div id="jobQueuePopoverList" class="nv-queue-list"></div>
   </div>
@@ -3691,7 +3694,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppResetJobQueue"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4626,6 +4629,36 @@
         .webAppRetryJob(appState.secretKey, jobId);
     }
 
+    let _resettingJobs = false;
+    function resetBgJobQueue() {
+      if (_resettingJobs || !appState.secretKey) return;
+      _resettingJobs = true;
+      stopServerJobPoll();
+      bgJobMgr.outbox = [];
+      persistBgOutbox();
+      bgJobMgr.active = null;
+      bgJobMgr.pending = [];
+      bgJobMgr.flushingOutbox = false;
+      bgJobMgr.kickingWorker = false;
+      bgJobMgr.syncingAfterDone = false;
+      syncBusyIndicator();
+      showBanner("작업 대기열 초기화 중…");
+
+      google.script.run
+        .withSuccessHandler(res => {
+          _resettingJobs = false;
+          if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
+          syncBusyIndicator();
+          showBanner(`대기열 초기화 완료 (${res && res.clearedCount ? res.clearedCount + "건 정리" : "정상"})`);
+        })
+        .withFailureHandler(err => {
+          _resettingJobs = false;
+          syncBusyIndicator();
+          showBanner("초기화 오류: " + (err && err.message || err));
+        })
+        .webAppResetJobQueue(appState.secretKey);
+    }
+
     function openRecentReanalysisJob(jobId) {
       const rec = bgJobMgr.recent.find(r => r.id === jobId);
       if (!rec || !rec.result) return;
@@ -5055,7 +5088,7 @@
             document.getElementById("authGate")?.classList.remove("is-open");
             if (data) ingestServerPayload(data);
             if (data && data.serverJobs) ingestServerJobs(data.serverJobs, isInitial); else if (bgJobMgr.outbox.length) flushBgOutbox();
-           if (isInitial && INITIAL_TEXT && localStorage.getItem("nv_last_initial_text") !== INITIAL_TEXT) {
+            if (isInitial && INITIAL_TEXT && localStorage.getItem("nv_last_initial_text") !== INITIAL_TEXT) {
               localStorage.setItem("nv_last_initial_text", INITIAL_TEXT);
               try {
                 const u = new URL(window.location.href);
