@@ -5055,10 +5055,16 @@
             document.getElementById("authGate")?.classList.remove("is-open");
             if (data) ingestServerPayload(data);
             if (data && data.serverJobs) ingestServerJobs(data.serverJobs, isInitial); else if (bgJobMgr.outbox.length) flushBgOutbox();
-            if (isInitial && INITIAL_TEXT) {
+           if (isInitial && INITIAL_TEXT && localStorage.getItem("nv_last_initial_text") !== INITIAL_TEXT) {
+              localStorage.setItem("nv_last_initial_text", INITIAL_TEXT);
+              try {
+                const u = new URL(window.location.href);
+                u.searchParams.delete("text");
+                history.replaceState(null, "", u.pathname + u.search + u.hash);
+              } catch (e) {}
               switchTab("input");
               const ta = document.getElementById("inputSentenceArea");
-              if (ta) ta.value = INITIAL_TEXT;
+              if (ta) { ta.value = INITIAL_TEXT; resizeInputSentenceArea(); }
               renderDraftTiles();
               showBanner("전달된 예문을 불러왔습니다.");
             } else if (isInitial) {
