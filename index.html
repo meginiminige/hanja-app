@@ -2937,7 +2937,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:0.5px solid var(--nv-separator);">
       <span id="jobQueuePopoverTitle" style="font-size:14px;font-weight:700;">작업 대기열</span>
       <div style="display:inline-flex;align-items:center;gap:4px;">
-        <button id="jobQueueResetBtn" class="nv-btn-plain" style="color:var(--nv-system-red);" onclick="resetBgJobQueue()" title="멈춘 작업 대기열 초기화">초기화</button>
+        <button id="jobQueueResetBtn" class="nv-btn-plain" onclick="resetBgJobQueue()" title="작업 대기열 리프레시">리프레시</button>
         <button class="nv-btn-plain" onclick="toggleJobQueuePopover(false)">닫기</button>
       </div>
     </div>
@@ -3840,6 +3840,7 @@
       reviewReverse: false,
       reviewShuffledOrder: null,
       reviewIndex: 0,
+      reviewCurrentQRow: 0,
       reviewShowNotes: false,
       reviewSelectedChar: "",
       showPass: false,
@@ -4634,27 +4635,28 @@
       if (_resettingJobs || !appState.secretKey) return;
       _resettingJobs = true;
       stopServerJobPoll();
-      bgJobMgr.outbox = [];
-      persistBgOutbox();
-      bgJobMgr.active = null;
-      bgJobMgr.pending = [];
       bgJobMgr.flushingOutbox = false;
+      bgJobMgr.pollingInFlight = false;
       bgJobMgr.kickingWorker = false;
       bgJobMgr.syncingAfterDone = false;
-      syncBusyIndicator();
-      showBanner("작업 대기열 초기화 중…");
+      showBanner("작업 대기열 리프레시 중…");
+
+      if (bgJobMgr.outbox.length) flushBgOutbox();
 
       google.script.run
         .withSuccessHandler(res => {
           _resettingJobs = false;
           if (res && res.serverJobs) ingestServerJobs(res.serverJobs, false);
+          if (bgJobMgr.outbox.length) flushBgOutbox();
+          if (bgJobMgr.pending.length && !bgJobMgr.active) kickServerWorker();
+          if (bgJobMgr.active || bgJobMgr.pending.length || bgJobMgr.outbox.length) scheduleServerJobPoll();
           syncBusyIndicator();
-          showBanner(`대기열 초기화 완료 (${res && res.clearedCount ? res.clearedCount + "건 정리" : "정상"})`);
+          showBanner("작업 대기열 리프레시 완료");
         })
         .withFailureHandler(err => {
           _resettingJobs = false;
           syncBusyIndicator();
-          showBanner("초기화 오류: " + (err && err.message || err));
+          showBanner("리프레시 오류: " + (err && err.message || err));
         })
         .webAppResetJobQueue(appState.secretKey);
     }
@@ -5185,7 +5187,15 @@
       }
       if (data.starChars) appState.starChars = new Set(data.starChars);
       if (data.mainChars) appState.mainChars = new Set(data.mainChars);
-      if (data.queueItems) appState.queue = data.queueItems;
+      if (data.queueItems) {
+        appState.queue = data.queueItems;
+        if (appState.reviewCurrentQRow) {
+          const ordered = getOrderedQueue();
+          const foundIdx = ordered.findIndex(it => it.qRow === appState.reviewCurrentQRow);
+          if (foundIdx !== -1) appState.reviewIndex = foundIdx;
+        }
+        syncReviewOrderButtons();
+      }
       if (data.recentItems) appState.recent = data.recentItems;
       if (Array.isArray(data.bookmarks)) {
         appState.bookmarks = data.bookmarks;
@@ -5266,6 +5276,40 @@
     }
 
     /* Review Logic */
+    const REVIEW_STATE_STORAGE_KEY = "nv_review_order_state_v1";
+
+    function saveReviewOrderState() {
+      try {
+        const list = getOrderedQueue();
+        const curItem = (list && list[appState.reviewIndex]) ? list[appState.reviewIndex] : null;
+        if (curItem) appState.reviewCurrentQRow = curItem.qRow;
+        localStorage.setItem(REVIEW_STATE_STORAGE_KEY, JSON.stringify({
+          reverse: Boolean(appState.reviewReverse),
+          shuffledOrder: Array.isArray(appState.reviewShuffledOrder) && appState.reviewShuffledOrder.length ? appState.reviewShuffledOrder : null,
+          currentQRow: appState.reviewCurrentQRow || 0,
+          reviewIndex: appState.reviewIndex || 0
+        }));
+      } catch (e) {}
+    }
+
+    function restoreReviewOrderState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(REVIEW_STATE_STORAGE_KEY) || "null");
+        if (!raw || typeof raw !== "object") return;
+        appState.reviewReverse = Boolean(raw.reverse);
+        appState.reviewShuffledOrder = Array.isArray(raw.shuffledOrder) && raw.shuffledOrder.length ? raw.shuffledOrder : null;
+        appState.reviewCurrentQRow = Number(raw.currentQRow) || 0;
+        appState.reviewIndex = Math.max(0, Number(raw.reviewIndex) || 0);
+      } catch (e) {}
+      syncReviewOrderButtons();
+    }
+
+    function syncReviewOrderButtons() {
+      const btn = document.getElementById("reviewOrderBtn");
+      if (btn) btn.textContent = appState.reviewReverse ? "최신순" : "오래된순";
+      document.getElementById("queueShuffleBtn")?.classList.toggle("is-active", Boolean(appState.reviewShuffledOrder && appState.reviewShuffledOrder.length));
+    }
+
     function getOrderedQueue() {
       if (Array.isArray(appState.reviewShuffledOrder) && appState.reviewShuffledOrder.length) {
         const byRow = new Map(appState.queue.map(it => [it.qRow, it]));
@@ -5302,7 +5346,9 @@
       }
       appState.reviewShuffledOrder = [currentItem.qRow].concat(rest.map(it => it.qRow));
       appState.reviewIndex = 0;
-      document.getElementById("queueShuffleBtn")?.classList.add("is-active");
+      appState.reviewCurrentQRow = currentItem.qRow;
+      syncReviewOrderButtons();
+      saveReviewOrderState();
       renderReviewPage(true);
       renderMacSidebarQueue();
       if (document.getElementById("queuePopover")?.classList.contains("is-open")) {
@@ -5314,10 +5360,10 @@
       appState.reviewShuffledOrder = null;
       appState.reviewReverse = !appState.reviewReverse;
       appState.reviewIndex = 0;
+      appState.reviewCurrentQRow = 0;
       appState.reviewSelectedChar = "";
-      document.getElementById("queueShuffleBtn")?.classList.remove("is-active");
-      const btn = document.getElementById("reviewOrderBtn");
-      if (btn) btn.textContent = appState.reviewReverse ? "최신순" : "오래된순";
+      syncReviewOrderButtons();
+      saveReviewOrderState();
       renderReviewPage();
       renderMacSidebarQueue();
     }
@@ -5327,8 +5373,10 @@
       if (!list.length) return;
       appState.reviewIndex = Math.max(0, Math.min(idx, list.length - 1));
       const item = list[appState.reviewIndex];
+      appState.reviewCurrentQRow = item.qRow;
       appState.reviewShowNotes = !item.isNoExample && withinAutoExpand(item.transTime);
       appState.reviewSelectedChar = "";
+      saveReviewOrderState();
       renderReviewPage(true);
       renderMacSidebarQueue();
     }
@@ -5545,6 +5593,7 @@
         document.getElementById("sidebarQueuePill") && (document.getElementById("sidebarQueuePill").textContent = qLen);
         document.getElementById("sideReviewBadge") && (document.getElementById("sideReviewBadge").textContent = qLen);
         renderReviewPage();
+        saveReviewOrderState();
         renderMacSidebarQueue();
         if (body && appState.queue.length > 0) {
           body.classList.remove("nv-slide-out", "nv-slide-next", "nv-slide-prev");
@@ -7759,6 +7808,7 @@
       window.addEventListener("pageshow", onAppResumeSync);
       window.addEventListener("online", onAppResumeSync);
       restoreBgOutbox();
+      restoreReviewOrderState();
       syncBusyIndicator();
       resizeInputSentenceArea();
 
