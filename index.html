@@ -1139,6 +1139,12 @@
       font-size: 20px;
       font-weight: 700;
     }
+    .nv-series-root,
+    .nv-index-root {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
     .nv-series-count {
       font-size: 13px;
       color: var(--nv-label-tertiary);
@@ -3694,7 +3700,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppResetJobQueue"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -3860,6 +3866,7 @@
       sheetTargetChars: null,
       sheetAllChars: null,
       choiceSelection: {},
+      forceRootSelection: {},
       choiceCallback: null,
       writers: new Map(),
       writerTimers: new Map(),
@@ -4673,7 +4680,7 @@
           syncBusyIndicator();
           showBanner("리프레시 오류: " + (err && err.message || err));
         })
-        .webAppResetJobQueue(appState.secretKey);
+        .webAppRefreshJobQueue(appState.secretKey);
     }
 
     function openRecentReanalysisJob(jobId) {
@@ -5020,6 +5027,10 @@
           }
         } else if (r.type === "deleteExample" && r.result) {
           showBanner(r.result.rowDeleted ? "1글자 예문 기록 삭제 완료 (해성계 유지)" : "예문 삭제 완료 (해성계 복습 유지)");
+        } else if (r.type === "reanalyzeSeries" && r.result) {
+          const sr = r.result;
+          const extra = sr.movedCount > 0 ? ` · 오탐 ${sr.movedCount}자 미분류 분리` : "";
+          showBanner(`[${sr.root}] 해성계 재분석 완료 (총 ${sr.totalCount || 0}자${extra})`, { duration: 3600 });
         } else {
           showBanner(`${r.label} 완료`);
         }
@@ -6268,53 +6279,156 @@
         .webAppMergeSplitGroup(appState.secretKey, rootChar);
     }
 
-    /* Ambiguous Series Sheet */
-    function resolveSeriesChoices(chars, cb) {
+    /* Ambiguous Series & Root Selection Sheet */
+    function resolveSeriesChoices(chars, cb, options) {
+      const allowNewGroup = Boolean(options && options.allowNewGroup);
       const ambiguous = chars.filter(ch => (appState.charMatches[ch] || []).length >= 2);
-      if (!ambiguous.length) { cb({}); return; }
-      appState.choiceSelection = {};
-      appState.choiceCallback = cb;
+      const unreg = chars.filter(ch => !(appState.charMatches[ch] || []).length);
+      const singleExisting = allowNewGroup ? chars.filter(ch => (appState.charMatches[ch] || []).length === 1) : [];
+      const needCandidates = Array.from(new Set(unreg.concat(singleExisting).concat(allowNewGroup ? ambiguous : [])));
 
-      const body = document.getElementById("seriesChoiceBody");
-      body.innerHTML = ambiguous.map(ch => {
-        const list = appState.charMatches[ch];
-        appState.choiceSelection[ch] = list[0].rowNum;
+      if (!ambiguous.length && !unreg.length && !singleExisting.length) {
+        cb({}, {});
+        return;
+      }
+
+      const buildExistingOptHtml = (ch, m, isSelected) => {
+        const g = (m.groupKey && appState.groupByKey[m.groupKey]) || appState.groupMap[m.root];
+        const gRows = g && Array.isArray(g.rows) ? g.rows : [];
+        const visibleRows = gRows.filter(r => !r.isPass);
+        const previewSrc = visibleRows.length ? visibleRows : gRows;
+        const previewChars = previewSrc.slice(0, 10).map(r => r.display).join(" · ") + (previewSrc.length > 10 ? ` 외 ${previewSrc.length - 10}자` : "");
+        const countLabel = g ? `${g.nonPassCount}${g.passCount > 0 ? "·" + g.passCount : ""}자` : "";
+        const splitTag = (g && g.splitCount > 1) ? ` <span class="nv-match-tag">${g.splitIndex}/${g.splitCount}</span>` : "";
         return `
-          <div class="nv-choice-group">
-            <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 한자가 ${list.length}개 해성계에 있습니다</div>
-            ${list.map((m, idx) => {
-              const g = (m.groupKey && appState.groupByKey[m.groupKey]) || appState.groupMap[m.root];
-              const gRows = g && Array.isArray(g.rows) ? g.rows : [];
-              const visibleRows = gRows.filter(r => !r.isPass);
-              const previewSrc = visibleRows.length ? visibleRows : gRows;
-              const previewChars = previewSrc.slice(0, 10).map(r => r.display).join(" · ") + (previewSrc.length > 10 ? ` 외 ${previewSrc.length - 10}자` : "");
-              const countLabel = g ? `${g.nonPassCount}${g.passCount > 0 ? "·" + g.passCount : ""}자` : "";
-              const splitTag = (g && g.splitCount > 1) ? ` <span class="nv-match-tag">${g.splitIndex}/${g.splitCount}</span>` : "";
-              return `
-              <button class="nv-choice-opt ${idx === 0 ? "is-selected" : ""}" onclick="pickSeriesChoice('${esc(ch)}', ${m.rowNum}, this)">
-                <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(m.root)}</span>
-                <div style="flex:1;min-width:0;">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:600;">
-                    <span class="nv-zh-simp">${esc(m.display)}</span>
-                    <span class="nv-pinyin" style="color:var(--nv-label-secondary);font-size:12.5px;">${esc(m.pinyin || "-")}</span>
-                    ${countLabel ? `<span class="nv-num" style="font-size:11.5px;color:var(--nv-label-tertiary);font-weight:500;">(${esc(countLabel)})</span>` : ""}
-                    ${splitTag}
-                  </div>
-                  <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${esc(m.meaning || "미분석")}</div>
-                  ${previewChars ? `<div class="nv-zh-simp" style="font-size:12px;color:var(--nv-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;">구성: ${esc(previewChars)}</div>` : ""}
-                </div>
-              </button>
-            `;
-            }).join("")}
-          </div>
+          <button class="nv-choice-opt ${isSelected ? "is-selected" : ""}" onclick="pickSeriesChoice('${esc(ch)}', ${m.rowNum}, this)">
+            <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(m.root)}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:600;">
+                <span class="nv-zh-simp">${esc(m.display)}</span>
+                <span class="nv-pinyin" style="color:var(--nv-label-secondary);font-size:12.5px;">${esc(m.pinyin || "-")}</span>
+                ${countLabel ? `<span class="nv-num" style="font-size:11.5px;color:var(--nv-label-tertiary);font-weight:500;">(${esc(countLabel)})</span>` : ""}
+                ${splitTag}
+              </div>
+              <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${esc(m.meaning || "미분석")}</div>
+              ${previewChars ? `<div class="nv-zh-simp" style="font-size:12px;color:var(--nv-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;">구성: ${esc(previewChars)}</div>` : ""}
+            </div>
+          </button>
         `;
-      }).join("");
+      };
 
-      document.getElementById("seriesChoiceSheet")?.classList.add("is-open");
+      const buildForceRootOptsHtml = (ch, parts, existingRoots) => {
+        const opts = [];
+        if (!existingRoots.has(ch)) {
+          const existsGrp = Boolean(appState.groupMap[ch]);
+          opts.push(`
+            <button class="nv-choice-opt" onclick="pickForceRootChoice('${esc(ch)}', '${esc(ch)}', this)">
+              <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(ch)}</span>
+              <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">
+                <span>[${esc(ch)}] 자체를 대표한자로 ${existsGrp ? "합류" : "새 그룹 만들기"}</span>
+                ${existsGrp ? ` <span class="nv-match-tag">기존 그룹</span>` : ""}
+              </div>
+            </button>
+          `);
+        }
+        (parts || []).forEach(p => {
+          if (!p || existingRoots.has(p)) return;
+          const existsGrp = Boolean(appState.groupMap[p]);
+          opts.push(`
+            <button class="nv-choice-opt" onclick="pickForceRootChoice('${esc(ch)}', '${esc(p)}', this)">
+              <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(p)}</span>
+              <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">
+                <span>상위 부품 [${esc(p)}] 그룹으로 등록</span>
+                ${existsGrp ? ` <span class="nv-match-tag">기존 그룹</span>` : ""}
+              </div>
+            </button>
+          `);
+        });
+        return opts.join("");
+      };
+
+      const renderSheet = (candMap) => {
+        appState.choiceSelection = {};
+        appState.forceRootSelection = {};
+        appState.choiceCallback = cb;
+
+        const body = document.getElementById("seriesChoiceBody");
+        const blocks = [];
+
+        ambiguous.forEach(ch => {
+          const list = appState.charMatches[ch];
+          appState.choiceSelection[ch] = list[0].rowNum;
+          const existingRoots = new Set(list.map(m => m.root));
+          const extraNew = allowNewGroup ? buildForceRootOptsHtml(ch, candMap[ch], existingRoots) : "";
+          blocks.push(`
+            <div class="nv-choice-group">
+              <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 한자가 ${list.length}개 해성계에 있습니다</div>
+              ${list.map((m, idx) => buildExistingOptHtml(ch, m, idx === 0)).join("")}
+              ${extraNew}
+            </div>
+          `);
+        });
+
+        singleExisting.forEach(ch => {
+          const m = appState.charMatches[ch][0];
+          appState.choiceSelection[ch] = m.rowNum;
+          const existingRoots = new Set([m.root]);
+          blocks.push(`
+            <div class="nv-choice-group">
+              <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 기존 그룹 연결 또는 새 해성계 추가</div>
+              ${buildExistingOptHtml(ch, m, true)}
+              ${buildForceRootOptsHtml(ch, candMap[ch], existingRoots)}
+            </div>
+          `);
+        });
+
+        unreg.forEach(ch => {
+          const existingRoots = new Set();
+          blocks.push(`
+            <div class="nv-choice-group">
+              <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 대표한자(성부) 선택</div>
+              <button class="nv-choice-opt is-selected" onclick="pickForceRootChoice('${esc(ch)}', '', this)">
+                <span style="font-size:14px;font-weight:700;width:30px;text-align:center;flex-shrink:0;color:var(--nv-accent);">AI</span>
+                <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">AI 자동 분류 (기본)</div>
+              </button>
+              ${buildForceRootOptsHtml(ch, candMap[ch], existingRoots)}
+            </div>
+          `);
+        });
+
+        body.innerHTML = blocks.join("");
+        document.getElementById("seriesChoiceSheet")?.classList.add("is-open");
+      };
+
+      if (needCandidates.length && appState.secretKey) {
+        setBusyState(true);
+        google.script.run
+          .withSuccessHandler(res => {
+            setBusyState(false);
+            renderSheet((res && res.candidates) || {});
+          })
+          .withFailureHandler(() => {
+            setBusyState(false);
+            renderSheet({});
+          })
+          .webAppGetRootCandidates(appState.secretKey, needCandidates);
+      } else {
+        renderSheet({});
+      }
     }
 
     function pickSeriesChoice(ch, rowNum, btnEl) {
+      delete appState.forceRootSelection[ch];
       appState.choiceSelection[ch] = rowNum;
+      const grp = btnEl ? btnEl.closest(".nv-choice-group") : null;
+      if (grp) grp.querySelectorAll(".nv-choice-opt").forEach(o => o.classList.remove("is-selected"));
+      if (btnEl) btnEl.classList.add("is-selected");
+    }
+
+    function pickForceRootChoice(ch, forceRoot, btnEl) {
+      delete appState.choiceSelection[ch];
+      if (forceRoot) appState.forceRootSelection[ch] = forceRoot;
+      else delete appState.forceRootSelection[ch];
       const grp = btnEl ? btnEl.closest(".nv-choice-group") : null;
       if (grp) grp.querySelectorAll(".nv-choice-opt").forEach(o => o.classList.remove("is-selected"));
       if (btnEl) btnEl.classList.add("is-selected");
@@ -6323,10 +6437,12 @@
     function finishSeriesChoice(confirmed) {
       const cb = appState.choiceCallback;
       const map = Object.assign({}, appState.choiceSelection);
+      const forceMap = Object.assign({}, appState.forceRootSelection);
       appState.choiceCallback = null;
       appState.choiceSelection = {};
+      appState.forceRootSelection = {};
       closeSheetById("seriesChoiceSheet", () => {
-        if (confirmed && cb) cb(map);
+        if (confirmed && cb) cb(map, forceMap);
       });
     }
 
@@ -6450,11 +6566,11 @@
       }
       const compact = text.replace(/\s+/g, "");
       if (/^[一-鿿㐀-䶿]$/.test(compact)) {
-        resolveSeriesChoices([compact], choiceMap => {
+        resolveSeriesChoices([compact], (choiceMap, forceRootMap) => {
           enqueueBgJob({
             type: "register",
             label: `한자 단독 등록 · ${compact}`,
-            payload: { chars: [compact], example: "", qRow: 0, choiceMap: choiceMap, fromDraft: true, clearAfter: true }
+            payload: { chars: [compact], example: "", qRow: 0, choiceMap: choiceMap, forceRootMap: forceRootMap || {}, fromDraft: true, clearAfter: true }
           });
           if (ta) {
             ta.value = "";
@@ -6463,7 +6579,7 @@
           appState.draftQRow = 0;
           appState.draftSelectedChars.clear();
           renderDraftTiles();
-        });
+        }, { allowNewGroup: true });
         return;
       }
       const shortEx = text.length > 12 ? text.slice(0, 12) + "…" : text;
@@ -6485,7 +6601,7 @@
       const example = (document.getElementById("inputSentenceArea")?.value || "").trim();
       const qRowSnap = appState.draftQRow;
 
-      resolveSeriesChoices(chars, choiceMap => {
+      resolveSeriesChoices(chars, (choiceMap, forceRootMap) => {
         appState.draftSelectedChars.clear();
         const man = document.getElementById("manualCharField");
         if (man) man.value = "";
@@ -6494,7 +6610,7 @@
         enqueueBgJob({
           type: "register",
           label: `한자 등록 · ${chars.join("")}`,
-          payload: { chars: chars, example: example, qRow: qRowSnap, choiceMap: choiceMap, fromDraft: true, clearAfter: false }
+          payload: { chars: chars, example: example, qRow: qRowSnap, choiceMap: choiceMap, forceRootMap: forceRootMap || {}, fromDraft: true, clearAfter: false }
         });
       });
     }
@@ -6624,12 +6740,12 @@
       const set = appState.recentSelectedChars[qRow];
       if (!item || !set || !set.size) return;
       const chars = Array.from(set);
-      resolveSeriesChoices(chars, choiceMap => {
+      resolveSeriesChoices(chars, (choiceMap, forceRootMap) => {
         if (btnEl) { btnEl.disabled = true; btnEl.textContent = `대기 중 (${chars.join("")})…`; }
         enqueueBgJob({
           type: "register",
           label: `추가 등록 · ${chars.join("")}`,
-          payload: { chars: chars, example: item.example, qRow: qRow, choiceMap: choiceMap, recentQRow: qRow }
+          payload: { chars: chars, example: item.example, qRow: qRow, choiceMap: choiceMap, forceRootMap: forceRootMap || {}, recentQRow: qRow }
         });
       });
     }
@@ -7274,6 +7390,75 @@
       document.addEventListener("touchcancel", finishCharSwipe, { passive: true });
     }
 
+    function wireRootLongPress() {
+      let timer = null;
+      let startX = 0, startY = 0;
+      let suppressClickUntil = 0;
+
+      const cancel = () => {
+        if (timer) { clearTimeout(timer); timer = null; }
+      };
+
+      const startHold = (targetEl, x, y) => {
+        const el = targetEl && targetEl.closest ? targetEl.closest(".nv-series-root, .nv-index-root") : null;
+        if (!el) return;
+        const sec = el.closest("[data-root]");
+        const rootChar = sec ? (sec.getAttribute("data-root") || "").trim() : "";
+        if (!rootChar) return;
+        cancel();
+        startX = x;
+        startY = y;
+        timer = setTimeout(() => {
+          timer = null;
+          suppressClickUntil = Date.now() + 700;
+          try { if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
+          if (confirm(`[${rootChar}] 해성계 목록을 통째로 재분석할까요?\n(기존 1차 파생자 방식 · 뜻/예문/★/북마크 보존)`)) {
+            enqueueBgJob({
+              type: "reanalyzeSeries",
+              label: `[${rootChar}] 해성계 통째 재분석`,
+              payload: { rootChar: rootChar }
+            });
+          }
+        }, 500);
+      };
+
+      document.addEventListener("touchstart", e => {
+        if (e.touches.length !== 1) return;
+        startHold(e.target, e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      document.addEventListener("touchmove", e => {
+        if (!timer || e.touches.length !== 1) return;
+        if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 10) cancel();
+      }, { passive: true });
+
+      document.addEventListener("touchend", cancel, { passive: true });
+      document.addEventListener("touchcancel", cancel, { passive: true });
+
+      document.addEventListener("mousedown", e => {
+        if (e.button !== 0) return;
+        startHold(e.target, e.clientX, e.clientY);
+      });
+      document.addEventListener("mousemove", e => {
+        if (!timer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+      });
+      document.addEventListener("mouseup", cancel);
+
+      document.addEventListener("contextmenu", e => {
+        if (e.target && e.target.closest && e.target.closest(".nv-series-root, .nv-index-root")) {
+          e.preventDefault();
+        }
+      });
+
+      document.addEventListener("click", e => {
+        if (Date.now() < suppressClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    }
+
     function triggerCharacterSwipeReanalysis(evt, btnEl) {
       if (evt) evt.stopPropagation();
       const row = btnEl ? btnEl.closest(".nv-char-row") : null;
@@ -7779,6 +7964,7 @@
       wireSheetDragDismiss();
       wireReviewSwipe();
       wireCharacterSwipeActions();
+      wireRootLongPress();
       initSearchBarObserver();
 
       let scrollFrame = 0;
