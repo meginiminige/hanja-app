@@ -3085,6 +3085,10 @@
       <header id="appHeader" class="nv-header">
         <div class="nv-header-inner">
           <div class="nv-header-left">
+            <button id="headerBackBtn" type="button" class="nv-btn-plain" style="display:none;padding:0 6px;margin-left:-4px;height:28px;gap:2px;" onclick="goBackNavHistory()" title="이전 위치로 돌아가기" aria-label="이전">
+              <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              <span>이전</span>
+            </button>
             <button class="nv-brand-btn" onclick="scrollCurrentPageTop()" title="맨 위로 이동">
               <span id="headerQueueCount" class="nv-queue-pill nv-num">0</span>
             </button>
@@ -3866,6 +3870,7 @@
       sheetTargetChars: null,
       sheetAllChars: null,
       sheetTargetRoot: null,
+      navHistory: [],
       choiceSelection: {},
       forceRootSelection: {},
       choiceCallback: null,
@@ -5265,8 +5270,19 @@
       renderMacSidebarQueue();
     }
 
-    function switchTab(tab) {
+    function syncNavBackButton() {
+      const btn = document.getElementById("headerBackBtn");
+      if (btn) btn.style.display = appState.navHistory.length > 0 ? "inline-flex" : "none";
+    }
+
+    function switchTab(tab, opts) {
       if (!tab) return;
+      const keepHistory = Boolean(opts && opts.keepHistory);
+      const skipScrollTop = Boolean(opts && opts.skipScrollTop);
+      if (!keepHistory && appState.navHistory.length > 0) {
+        appState.navHistory = [];
+        syncNavBackButton();
+      }
       stopSpeech();
       toggleQueuePopover(false);
       toggleOverflowMenu(false);
@@ -5296,9 +5312,11 @@
         document.getElementById("allSearchBar")?.classList.remove("is-docked");
       }
 
-      const ws = document.getElementById("workspaceScroll");
-      if (ws) ws.scrollTop = 0;
-      if (isMobileScrollMode()) window.scrollTo(0, 0);
+      if (!skipScrollTop) {
+        const ws = document.getElementById("workspaceScroll");
+        if (ws) ws.scrollTop = 0;
+        if (isMobileScrollMode()) window.scrollTo(0, 0);
+      }
       syncScrollChrome();
 
       if (tab === "input") requestAnimationFrame(() => renderCurrentPage(false));
@@ -6171,9 +6189,8 @@
       };
 
       const inSheet = Boolean(appState.sheetTargetChars);
-      const scope = inSheet
-        ? document.getElementById("seriesSheetBody")
-        : document.getElementById("page-" + appState.activeTab);
+      if (inSheet) return hide();
+      const scope = document.getElementById("page-" + appState.activeTab);
       if (!scope) return hide();
 
       // 배너가 붙을 기준선과 가로 범위
@@ -6812,14 +6829,93 @@
     function openSeriesSheetByRoot(evt, rootChar) {
       if (evt) evt.stopPropagation();
       const cleanRoot = String(rootChar || "").trim();
-      if (!cleanRoot || !appState.groupMap[cleanRoot]) return;
-      appState.sheetTargetRoot = cleanRoot;
-      appState.sheetTargetChars = [cleanRoot];
-      appState.sheetAllChars = [cleanRoot];
-      const title = document.getElementById("seriesSheetTitle");
-      if (title) title.textContent = `해성계 (${cleanRoot})`;
-      document.getElementById("seriesSheet")?.classList.add("is-open");
-      renderSeriesSheet();
+      const targetGroup = cleanRoot ? appState.groupMap[cleanRoot] : null;
+      if (!targetGroup) return;
+
+      // 시트가 열려 있었다면 먼저 닫고 원래 탭/위치/필터 상태를 스택에 저장
+      if (appState.sheetTargetChars) {
+        closeSeriesSheet();
+      }
+
+      const searchEl = document.getElementById("allSearchInput");
+      appState.navHistory.push({
+        tab: appState.activeTab,
+        scrollY: getCurrentScrollY(),
+        allSearch: searchEl ? searchEl.value : "",
+        starredOnly: appState.starredOnly,
+        unanalyzedOnly: appState.unanalyzedOnly
+      });
+      syncNavBackButton();
+
+      // 전체표 필터/검색이 걸려 있어 대상 성부가 가려지지 않도록 일시 해제
+      if (searchEl && searchEl.value) {
+        searchEl.value = "";
+        syncSearchClearButton();
+      }
+      if (appState.starredOnly) {
+        appState.starredOnly = false;
+        document.getElementById("scopeAllBtn")?.classList.add("is-active");
+        document.getElementById("scopeStarBtn")?.classList.remove("is-active");
+        const thumb = document.getElementById("allScopeThumb");
+        if (thumb) thumb.style.transform = "translateX(0)";
+      }
+      if (appState.unanalyzedOnly) {
+        appState.unanalyzedOnly = false;
+        document.getElementById("menuUnanalyzedToggle")?.classList.remove("is-checked");
+      }
+
+      appState.openRoots.add(targetGroup.groupKey);
+      appState.staleTabs.all = true;
+      switchTab("all", { keepHistory: true, skipScrollTop: true });
+
+      requestAnimationFrame(() => {
+        const el = findIndexItemByRoot(targetGroup.groupKey);
+        if (el) {
+          const hdrBottom = document.getElementById("appHeader")?.getBoundingClientRect().bottom || 44;
+          const delta = el.getBoundingClientRect().top - (hdrBottom + 12);
+          scrollByAmount(delta);
+        }
+        syncScrollChrome();
+      });
+    }
+
+    function goBackNavHistory() {
+      if (!appState.navHistory.length) return;
+      const prev = appState.navHistory.pop();
+      syncNavBackButton();
+
+      // 이전 전체표 필터/검색 상태 복원
+      const searchEl = document.getElementById("allSearchInput");
+      if (searchEl && typeof prev.allSearch === "string" && searchEl.value !== prev.allSearch) {
+        searchEl.value = prev.allSearch;
+        syncSearchClearButton();
+        appState.staleTabs.all = true;
+      }
+      if (typeof prev.starredOnly === "boolean" && appState.starredOnly !== prev.starredOnly) {
+        appState.starredOnly = prev.starredOnly;
+        document.getElementById("scopeAllBtn")?.classList.toggle("is-active", !prev.starredOnly);
+        document.getElementById("scopeStarBtn")?.classList.toggle("is-active", prev.starredOnly);
+        const thumb = document.getElementById("allScopeThumb");
+        if (thumb) thumb.style.transform = prev.starredOnly ? "translateX(100%)" : "translateX(0)";
+        appState.staleTabs.all = true;
+      }
+      if (typeof prev.unanalyzedOnly === "boolean" && appState.unanalyzedOnly !== prev.unanalyzedOnly) {
+        appState.unanalyzedOnly = prev.unanalyzedOnly;
+        document.getElementById("menuUnanalyzedToggle")?.classList.toggle("is-checked", prev.unanalyzedOnly);
+        appState.staleTabs.all = true;
+      }
+
+      switchTab(prev.tab || "review", { keepHistory: true, skipScrollTop: true });
+      requestAnimationFrame(() => {
+        const y = Math.max(0, Number(prev.scrollY) || 0);
+        if (isMobileScrollMode()) {
+          window.scrollTo({ top: y, behavior: "auto" });
+        } else {
+          const ws = document.getElementById("workspaceScroll");
+          if (ws) ws.scrollTop = y;
+        }
+        syncScrollChrome();
+      });
     }
 
     function renderSeriesSheet() {
