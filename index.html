@@ -3005,7 +3005,7 @@
   <div id="reanalysisSheet" class="nv-sheet-backdrop" style="z-index:450;" onclick="if(event.target===this) closeReanalysisSheet()">
     <div class="nv-sheet" style="max-width:560px;">
       <div class="nv-sheet-header">
-        <span>한자 재분석 결과</span>
+        <span id="reanalysisSheetTitle">한자 재분석 결과</span>
         <button class="nv-btn-plain" style="font-size:15px;" onclick="closeReanalysisSheet()">완료</button>
       </div>
       <div id="reanalysisResultBody" class="nv-sheet-body"></div>
@@ -3704,7 +3704,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4692,10 +4692,15 @@
     function openRecentReanalysisJob(jobId) {
       const rec = bgJobMgr.recent.find(r => r.id === jobId);
       if (!rec || !rec.result) return;
+      toggleJobQueuePopover(false);
+      if (rec.type === "reanalyzeSeries") {
+        renderSeriesReanalysisReport(rec.result);
+        document.getElementById("reanalysisSheet")?.classList.add("is-open");
+        return;
+      }
       const target = (rec.result && rec.result.target) || rec.target;
       const analysis = (rec.result && rec.result.result) || rec.result;
       if (!target || !analysis) return;
-      toggleJobQueuePopover(false);
       activeCharAction = target;
       renderCharacterReanalysisResult(analysis, target);
       document.getElementById("reanalysisSheet")?.classList.add("is-open");
@@ -4745,7 +4750,10 @@
       if (bgJobMgr.recent.length) {
         blocks.push(`<div style="padding:8px 10px 2px;font-size:11px;font-weight:700;color:var(--nv-label-tertiary);">최근 완료</div>`);
         bgJobMgr.recent.slice(0, 8).forEach(r => {
-          const hasReanalysisRes = r.ok && r.type === "reanalyze" && r.result && (r.result.result || r.result.character);
+          const hasReanalysisRes = r.ok && r.result && (
+            (r.type === "reanalyze" && (r.result.result || r.result.character)) ||
+            (r.type === "reanalyzeSeries" && r.result.root)
+          );
           const badge = r.ok
             ? (hasReanalysisRes
                 ? `<button class="nv-btn-plain nv-btn-sm" onclick="openRecentReanalysisJob('${esc(r.id)}')">결과 보기</button>`
@@ -5035,8 +5043,19 @@
           showBanner(r.result.rowDeleted ? "1글자 예문 기록 삭제 완료 (해성계 유지)" : "예문 삭제 완료 (해성계 복습 유지)");
         } else if (r.type === "reanalyzeSeries" && r.result) {
           const sr = r.result;
-          const extra = sr.movedCount > 0 ? ` · 오탐 ${sr.movedCount}자 미분류 분리` : "";
-          showBanner(`[${sr.root}] 해성계 재분석 완료 (총 ${sr.totalCount || 0}자${extra})`, { duration: 3600 });
+          const parts = [];
+          if (sr.suspectCount > 0) parts.push(`2차·애매 ${sr.suspectCount}자`);
+          if (sr.delegatedCount > 0) parts.push(`하위분리 ${sr.delegatedCount}자`);
+          if (sr.movedCount > 0) parts.push(`오탐 ${sr.movedCount}자`);
+          const extra = parts.length ? " · " + parts.join(" · ") : "";
+          showBanner(`[${sr.root}] 재분석 완료 (총 ${sr.totalCount || 0}자${extra})`, {
+            actionLabel: "결과 보기",
+            duration: 5000,
+            onAction: () => {
+              renderSeriesReanalysisReport(sr);
+              document.getElementById("reanalysisSheet")?.classList.add("is-open");
+            }
+          });
         } else {
           showBanner(`${r.label} 완료`);
         }
@@ -6308,16 +6327,15 @@
 
     /* Ambiguous Series & Root Selection Sheet */
     function resolveSeriesChoices(chars, cb, options) {
-      const allowNewGroup = Boolean(options && options.allowNewGroup);
       const ambiguous = chars.filter(ch => (appState.charMatches[ch] || []).length >= 2);
-      const unreg = chars.filter(ch => !(appState.charMatches[ch] || []).length);
-      const singleExisting = allowNewGroup ? chars.filter(ch => (appState.charMatches[ch] || []).length === 1) : [];
-      const needCandidates = Array.from(new Set(unreg.concat(singleExisting).concat(allowNewGroup ? ambiguous : [])));
-
-      if (!ambiguous.length && !unreg.length && !singleExisting.length) {
+      if (!ambiguous.length) {
         cb({}, {});
         return;
       }
+      const allowNewGroup = false;
+      const unreg = [];
+      const singleExisting = [];
+      const needCandidates = [];
 
       const buildExistingOptHtml = (ch, m, isSelected) => {
         const g = (m.groupKey && appState.groupByKey[m.groupKey]) || appState.groupMap[m.root];
@@ -7626,7 +7644,7 @@
           timer = null;
           suppressClickUntil = Date.now() + 700;
           try { if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
-          if (confirm(`[${rootChar}] 해성계 목록을 통째로 재분석할까요?\n(기존 1차 파생자 방식 · 뜻/예문/★/북마크 보존)`)) {
+          if (confirm(`[${rootChar}] 해성계 목록을 통째로 재분석할까요?\n(1차·2차 분리 기준 · 뜻/예문/★/북마크 보존 · 완료 후 리포트 제공)`)) {
             enqueueBgJob({
               type: "reanalyzeSeries",
               label: `[${rootChar}] 해성계 통째 재분석`,
@@ -7712,10 +7730,37 @@
     }
 
     function renderCharacterReanalysisResult(result, target) {
+      const titleEl = document.getElementById("reanalysisSheetTitle");
+      if (titleEl) titleEl.textContent = "한자 재분석 결과";
       const body = document.getElementById("reanalysisResultBody");
       if (!body) return;
       const belongs = result && result.belongsToCurrentGroup;
-      const verdict = belongs === true ? "현재 해성계에 속하는 것이 타당합니다." : (belongs === false ? "현재 해성계 분류를 재검토할 필요가 있습니다." : "현재 해성계와의 관계가 명확하지 않습니다.");
+      const tier = String(result?.derivationTier || "").toLowerCase();
+      const directParent = String(result?.directParentRoot || "").trim();
+      let verdict = belongs === true
+        ? "현재 해성계에 1차 파생자로 속하는 것이 타당합니다."
+        : (belongs === false ? "현재 해성계 분류를 재검토할 필요가 있습니다." : "1차·2차 경계 또는 소속 판단이 애매합니다.");
+      if (tier === "secondary") {
+        verdict = directParent
+          ? `[${directParent}]를 거치는 2차 이상 파생자입니다.`
+          : "중간 성부를 거치는 2차 이상 파생자입니다.";
+      } else if (tier === "ambiguous") {
+        verdict = directParent
+          ? `1차·2차 경계가 애매합니다 (중간 성부 후보: ${directParent}).`
+          : "1차·2차 파생 경계가 애매합니다.";
+      }
+
+      const tierBadgeMap = {
+        primary: { label: "1차 직계 파생", bg: "var(--nv-fill-tertiary)", color: "var(--nv-label-primary)" },
+        secondary: { label: directParent ? `2차 이상 파생 · 중간성부 ${directParent}` : "2차 이상 파생", bg: "var(--nv-accent-tint)", color: "var(--nv-accent)" },
+        ambiguous: { label: directParent ? `1차·2차 경계 애매 · 후보 ${directParent}` : "1차·2차 경계 애매", bg: "var(--nv-accent-tint)", color: "var(--nv-accent)" },
+        unrelated: { label: "성부 무관(오탐 의심)", bg: "rgba(255,59,48,0.12)", color: "var(--nv-system-red)" }
+      };
+      const tierInfo = tierBadgeMap[tier] || null;
+      const tierBadgeHtml = tierInfo
+        ? `<div style="margin-bottom:10px;"><span class="nv-zh-simp" style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;background:${tierInfo.bg};color:${tierInfo.color};">${esc(tierInfo.label)}</span></div>`
+        : "";
+
       const candidates = Array.isArray(result?.suggestedGroups) ? result.suggestedGroups : [];
       const escRoot = esc(target.root).replace(/'/g, "\\'");
       const escChar = esc(target.char).replace(/'/g, "\\'");
@@ -7735,17 +7780,18 @@
           ${candidates.map(c => {
             const cRoot = String(c.root || "").trim();
             const escCRoot = esc(cRoot).replace(/'/g, "\\'");
+            const groupExists = Boolean(cRoot && appState.groupMap[cRoot]);
             const alreadyExists = Boolean(cRoot && isCharInGroup(cRoot, target.char));
             return `
               <div style="padding:10px 0;border-bottom:0.5px solid var(--nv-separator);">
                 <div style="display:flex;align-items:center;gap:6px;">
                   <strong class="nv-zh-simp">${esc(cRoot)}</strong>
-                  ${alreadyExists ? `<span class="nv-match-tag">이미 등록됨</span>` : ""}
+                  ${alreadyExists ? `<span class="nv-match-tag">이미 등록됨</span>` : (!groupExists ? `<span class="nv-match-tag">새 그룹</span>` : "")}
                 </div>
                 <div style="font-size:13px;color:var(--nv-label-secondary);margin-top:3px;">${esc(c.reason || "")}</div>
                 ${alreadyExists
                   ? `<button type="button" class="nv-btn nv-btn-tinted nv-btn-block" style="margin-top:8px;" onclick="approveCharacterExclusion('${escRoot}',${target.rowNum})">현재 해성계에서 제외 (중복 정리)</button>`
-                  : `<button type="button" class="nv-btn nv-btn-filled nv-btn-block" style="margin-top:8px;" onclick="approveCharacterMove('${escRoot}',${target.rowNum},'${escCRoot}')">이 해성계로 이동</button>`}
+                  : `<button type="button" class="nv-btn nv-btn-filled nv-btn-block" style="margin-top:8px;" onclick="approveCharacterMove('${escRoot}',${target.rowNum},'${escCRoot}',true)">${groupExists ? "이 해성계로 이동" : `[${esc(cRoot)}] 새 해성계 생성 후 이동`}</button>`}
               </div>
             `;
           }).join("")}
@@ -7766,41 +7812,280 @@
       body.innerHTML = `
         <div class="nv-grouped-list" style="padding:14px;">
           <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">${esc(target.char)} · 현재 그룹 ${esc(target.root)}</div>
-          <div style="font-size:16px;font-weight:700;margin-bottom:10px;">${esc(verdict)}</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:8px;">${esc(verdict)}</div>
+          ${tierBadgeHtml}
           <div style="font-size:13px;color:var(--nv-label-secondary);margin-bottom:12px;">신뢰도: ${esc(result?.confidence || "판단 보류")}</div>
           <div style="font-size:14px;line-height:1.6;white-space:pre-wrap;">${esc(result?.reason || "분석 근거가 반환되지 않았습니다.")}</div>
           ${result?.idsEvidence ? `<div style="margin-top:12px;padding-top:12px;border-top:0.5px solid var(--nv-separator);font-size:13px;color:var(--nv-label-secondary);"><strong>IDS 구조 근거</strong><div style="margin-top:5px;white-space:pre-wrap;">${esc(result.idsEvidence)}</div></div>` : ""}
           ${tradAnnotateHtml}
           ${candidatesHtml}
           <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
-            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">직접 정리</div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">직접 정리 (AI 판정과 무관하게 수동 지정)</div>
             <div style="display:flex;gap:8px;align-items:center;">
-              <select id="reanalysisManualRoot" class="nv-select nv-zh-simp" style="flex:1;max-width:none;height:36px;font-size:15px;">
-                <option value="">이동할 해성계 선택…</option>
+              <select id="reanalysisManualRoot" class="nv-select nv-zh-simp" style="flex:1;max-width:none;height:36px;font-size:15px;" onchange="const ni=document.getElementById('reanalysisManualNewRoot');if(this.value&&ni)ni.value='';">
+                <option value="">기존 해성계 선택…</option>
                 ${groupOptionsHtml}
               </select>
               <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="height:36px;padding:0 14px;flex-shrink:0;" onclick="triggerManualCharacterMove('${escRoot}',${target.rowNum},'${escChar}')">이동</button>
             </div>
+            <input id="reanalysisManualNewRoot" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:100%;max-width:none;height:36px;margin-top:8px;font-size:15px;" placeholder="또는 새 성부 1글자 직접 입력 (예: 宛)" value="${directParent && !appState.groupMap[directParent] ? esc(directParent) : ""}" oninput="const s=document.getElementById('reanalysisManualRoot');if(this.value&&s)s.value='';" />
             <button type="button" class="nv-btn nv-btn-block" style="margin-top:10px;color:var(--nv-system-red);" onclick="approveCharacterExclusion('${escRoot}',${target.rowNum})">현재 해성계에서 제외</button>
           </div>
           <div style="margin-top:14px;font-size:12px;color:var(--nv-label-tertiary);">실제 변경은 위 버튼을 누르고 확인한 경우에만 실행됩니다.</div>
         </div>`;
     }
 
+    let activeSeriesReport = null;
+    let seriesReportSelectedChars = new Set();
+
+    function renderSeriesReanalysisReport(report) {
+      activeSeriesReport = report;
+      seriesReportSelectedChars = new Set();
+      const titleEl = document.getElementById("reanalysisSheetTitle");
+      if (titleEl) titleEl.textContent = `[${report.root}] 해성계 재분석 리포트`;
+      const body = document.getElementById("reanalysisResultBody");
+      if (!body) return;
+
+      const root = String(report.root || "");
+      const escRoot = esc(root).replace(/'/g, "\\'");
+      const suspect = Array.isArray(report.suspectSecondary) ? report.suspectSecondary : [];
+      const added = Array.isArray(report.added) ? report.added : [];
+      const kept = Array.isArray(report.kept) ? report.kept : [];
+      const delegated = Array.isArray(report.delegated) ? report.delegated : [];
+      const excluded = Array.isArray(report.excluded) ? report.excluded : [];
+
+      const seenOptRoots = new Set();
+      const groupOptionsHtml = appState.groups
+        .filter(g => {
+          if (g.root === root || seenOptRoots.has(g.root)) return false;
+          seenOptRoots.add(g.root);
+          return true;
+        })
+        .map(g => `<option value="${esc(g.root)}">${esc(g.root)}</option>`)
+        .join("");
+
+      const buildCheckRow = (it, tagHtml) => {
+        const ch = String(it.simp || "");
+        const escCh = esc(ch).replace(/'/g, "\\'");
+        const parentAttr = it.parent ? ` data-parent="${esc(it.parent)}"` : "";
+        return `
+          <label class="nv-choice-opt" style="margin-top:6px;padding:9px 10px;cursor:pointer;gap:10px;"${parentAttr}>
+            <input type="checkbox" class="nv-sr-chk" value="${esc(ch)}" data-parent="${esc(it.parent || "")}" onchange="onSeriesReportCheckChange()" style="width:17px;height:17px;accent-color:var(--nv-accent);flex-shrink:0;" />
+            <span class="nv-zh-simp" style="font-size:19px;font-weight:700;min-width:26px;text-align:center;flex-shrink:0;">${esc(it.display || ch)}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${tagHtml}</div>
+              ${it.note ? `<div style="font-size:12px;color:var(--nv-label-secondary);margin-top:2px;line-height:1.4;">${esc(it.note)}</div>` : ""}
+            </div>
+          </label>
+        `;
+      };
+
+      const suspectHtml = suspect.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <span style="font-size:13px;font-weight:700;color:var(--nv-accent);">2차 파생 의심 · 애매함 (${suspect.length}자)</span>
+            <button type="button" class="nv-btn-plain nv-btn-sm" onclick="selectAllSeriesReportSuspects()">전체 선택</button>
+          </div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">하위 그룹이 아직 없어 누락 방지를 위해 임시 유지했습니다. 아래에서 직접 분리하거나 제외할 수 있습니다.</div>
+          ${suspect.map(it => {
+            const badge = it.tier === "secondary"
+              ? `<span class="nv-match-tag">2차 파생${it.parent ? " · " + esc(it.parent) : ""}</span>`
+              : `<span class="nv-match-tag">애매${it.parent ? " · 후보 " + esc(it.parent) : ""}</span>`;
+            const newTag = it.isNew ? `<span style="font-size:11px;color:var(--nv-system-green);font-weight:600;">신규</span>` : "";
+            return buildCheckRow(it, badge + newTag);
+          }).join("")}
+        </div>
+      ` : "";
+
+      const addedHtml = added.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;color:var(--nv-system-green);margin-bottom:4px;">신규 추가됨 (${added.length}자)</div>
+          ${added.map(it => buildCheckRow(it, `<span style="font-size:11px;font-weight:600;color:var(--nv-system-green);">신규 추가</span>`)).join("")}
+        </div>
+      ` : "";
+
+      const keptHtml = kept.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">유지됨 · 1차 파생 (${kept.length}자)</div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">AI가 1차로 분류했더라도 2차라고 판단되면 체크해서 직접 분리·제외할 수 있습니다.</div>
+          ${kept.map(it => buildCheckRow(it, `<span style="font-size:11px;color:var(--nv-label-tertiary);">1차 유지</span>`)).join("")}
+        </div>
+      ` : "";
+
+      const delegatedHtml = delegated.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">기존 하위 해성계로 자동 분리됨 (${delegated.length}자)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${delegated.map(d => `<span class="nv-zh-simp" style="padding:4px 8px;border-radius:6px;background:var(--nv-fill-tertiary);font-size:13px;">${esc(d.display || d.simp)} → <strong>${esc(d.childRoot)}</strong>${d.mergedData ? " (데이터 병합)" : ""}</span>`).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const excludedHtml = excluded.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;color:var(--nv-system-red);margin-bottom:6px;">오탐 제외됨 (${excluded.length}자)</div>
+          ${excluded.map(ex => `
+            <div style="font-size:13px;padding:4px 0;color:var(--nv-label-secondary);">
+              <strong class="nv-zh-simp" style="color:var(--nv-label-primary);">${esc(ex.display || ex.simp)}</strong> · ${esc(ex.reason || "제외")}${ex.preservedUnclassified ? " (학습 데이터 미분류 보존)" : ""}
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+
+      const hasSelectable = (suspect.length + added.length + kept.length) > 0;
+      const controlsHtml = hasSelectable ? `
+        <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--nv-separator);">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span style="font-size:13px;font-weight:700;">선택 항목 직접 정리 <span id="seriesReportSelCount" style="color:var(--nv-accent);">(0자)</span></span>
+            <button type="button" class="nv-btn-plain nv-btn-sm" onclick="clearSeriesReportSelection()">선택 해제</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="seriesReportTargetSelect" class="nv-select nv-zh-simp" style="flex:1;max-width:none;height:36px;font-size:15px;" onchange="const ni=document.getElementById('seriesReportTargetInput');if(this.value&&ni)ni.value='';">
+              <option value="">기존 해성계 선택…</option>
+              ${groupOptionsHtml}
+            </select>
+            <input id="seriesReportTargetInput" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:128px;height:36px;font-size:15px;" placeholder="새 성부 1자" oninput="const s=document.getElementById('seriesReportTargetSelect');if(this.value&&s)s.value='';" />
+          </div>
+          <button type="button" class="nv-btn nv-btn-filled nv-btn-block" style="margin-top:10px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'move')">선택한 한자 지정 성부로 분리·이동</button>
+          <button type="button" class="nv-btn nv-btn-block" style="margin-top:8px;color:var(--nv-system-red);" onclick="executeSeriesBatchOrganize('${escRoot}', 'exclude')">선택한 한자 현재 해성계에서 제외</button>
+        </div>
+      ` : "";
+
+      body.innerHTML = `
+        <div class="nv-grouped-list" style="padding:14px;">
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px;" class="nv-zh-simp">[${esc(root)}] 현재 총 ${Number(report.totalCount || 0)}자</div>
+          <div style="font-size:12.5px;color:var(--nv-label-secondary);">
+            유지 ${kept.length} · 추가 ${added.length} · 2차/애매 ${suspect.length} · 하위분리 ${delegated.length} · 제외 ${excluded.length}
+          </div>
+          ${suspectHtml}
+          ${addedHtml}
+          ${keptHtml}
+          ${delegatedHtml}
+          ${excludedHtml}
+          ${controlsHtml}
+        </div>`;
+    }
+
+    function onSeriesReportCheckChange() {
+      const chks = document.querySelectorAll("#reanalysisResultBody .nv-sr-chk");
+      seriesReportSelectedChars = new Set();
+      const parentCounts = {};
+      chks.forEach(c => {
+        const lbl = c.closest(".nv-choice-opt");
+        if (c.checked) {
+          seriesReportSelectedChars.add(c.value);
+          lbl?.classList.add("is-selected");
+          const p = (c.getAttribute("data-parent") || "").trim();
+          if (p) parentCounts[p] = (parentCounts[p] || 0) + 1;
+        } else {
+          lbl?.classList.remove("is-selected");
+        }
+      });
+      const cntEl = document.getElementById("seriesReportSelCount");
+      if (cntEl) cntEl.textContent = `(${seriesReportSelectedChars.size}자)`;
+
+      const parents = Object.keys(parentCounts);
+      if (parents.length === 1) {
+        const p = parents[0];
+        const sel = document.getElementById("seriesReportTargetSelect");
+        const inp = document.getElementById("seriesReportTargetInput");
+        if (sel && Array.from(sel.options).some(o => o.value === p)) {
+          sel.value = p;
+          if (inp) inp.value = "";
+        } else if (inp && !inp.value) {
+          inp.value = p;
+          if (sel) sel.value = "";
+        }
+      }
+    }
+
+    function selectAllSeriesReportSuspects() {
+      if (!activeSeriesReport || !Array.isArray(activeSeriesReport.suspectSecondary)) return;
+      const targetSet = new Set(activeSeriesReport.suspectSecondary.map(x => x.simp));
+      document.querySelectorAll("#reanalysisResultBody .nv-sr-chk").forEach(c => {
+        if (targetSet.has(c.value)) c.checked = true;
+      });
+      onSeriesReportCheckChange();
+    }
+
+    function clearSeriesReportSelection() {
+      document.querySelectorAll("#reanalysisResultBody .nv-sr-chk").forEach(c => { c.checked = false; });
+      onSeriesReportCheckChange();
+    }
+
+    function executeSeriesBatchOrganize(sourceRoot, mode) {
+      const chars = Array.from(seriesReportSelectedChars);
+      if (!chars.length) {
+        showBanner("정리할 한자를 먼저 체크해 주세요.");
+        return;
+      }
+      let targetRoot = "";
+      if (mode === "move") {
+        const selVal = (document.getElementById("seriesReportTargetSelect")?.value || "").trim();
+        const inpVal = (document.getElementById("seriesReportTargetInput")?.value || "").trim();
+        targetRoot = inpVal || selVal;
+        if (!targetRoot) {
+          showBanner("이동할 기존 해성계를 선택하거나 새 성부 1글자를 입력해 주세요.");
+          return;
+        }
+        if (targetRoot === sourceRoot) {
+          showBanner("현재 해성계와 같은 성부입니다.");
+          return;
+        }
+        const exists = Boolean(appState.groupMap[targetRoot]);
+        const msg = exists
+          ? `선택한 ${chars.length}자(${chars.join("")})를 기존 [${targetRoot}] 해성계로 분리·이동할까요?\n(기존 학습 내용·북마크 보존)`
+          : `새 [${targetRoot}] 해성계를 만들어 선택한 ${chars.length}자(${chars.join("")})를 분리·이동할까요?\n(기존 학습 내용·북마크 보존)`;
+        if (!confirm(msg)) return;
+      } else {
+        if (!confirm(`선택한 ${chars.length}자(${chars.join("")})를 [${sourceRoot}] 해성계에서 제외할까요?\n(예문·★·북마크가 있는 행은 미분류로 안전 보존)`)) return;
+      }
+
+      setReanalysisBusy(true);
+      google.script.run.withSuccessHandler(data => {
+        setReanalysisBusy(false);
+        if (data) ingestServerPayload(data);
+        renderCurrentPage(true);
+
+        if (activeSeriesReport) {
+          const doneSet = new Set(chars);
+          activeSeriesReport.suspectSecondary = (activeSeriesReport.suspectSecondary || []).filter(x => !doneSet.has(x.simp));
+          activeSeriesReport.added = (activeSeriesReport.added || []).filter(x => !doneSet.has(x.simp));
+          activeSeriesReport.kept = (activeSeriesReport.kept || []).filter(x => !doneSet.has(x.simp));
+          activeSeriesReport.totalCount = activeSeriesReport.suspectSecondary.length + activeSeriesReport.added.length + activeSeriesReport.kept.length;
+          if (mode === "move") {
+            const delList = activeSeriesReport.delegated || [];
+            chars.forEach(c => delList.push({ simp: c, display: c, childRoot: targetRoot, mergedData: Boolean(data && data.mergedChars && data.mergedChars.includes(c)) }));
+            activeSeriesReport.delegated = delList;
+          } else {
+            const exList = activeSeriesReport.excluded || [];
+            chars.forEach(c => exList.push({ simp: c, display: c, preservedUnclassified: Boolean(data && data.preservedChars && data.preservedChars.includes(c)), reason: "사용자 직접 제외" }));
+            activeSeriesReport.excluded = exList;
+          }
+          renderSeriesReanalysisReport(activeSeriesReport);
+        }
+        const summaryMsg = mode === "move"
+          ? `${chars.length}자를 [${targetRoot}] 해성계로 분리·이동했습니다.`
+          : `${chars.length}자를 [${sourceRoot}] 해성계에서 제외했습니다.`;
+        showBanner(summaryMsg, { duration: 3200 });
+      }).withFailureHandler(err => {
+        setReanalysisBusy(false);
+        showBanner("정리 실패: " + (err && err.message || err));
+      }).webAppBatchOrganizeSeries(appState.secretKey, sourceRoot, chars, mode, targetRoot);
+    }
+
     function triggerManualCharacterMove(sourceRoot, rowNum, ch) {
-      const inp = document.getElementById("reanalysisManualRoot");
-      const targetRoot = (inp?.value || "").trim();
+      const sel = document.getElementById("reanalysisManualRoot");
+      const newInp = document.getElementById("reanalysisManualNewRoot");
+      const newVal = (newInp?.value || "").trim();
+      const targetRoot = newVal || (sel?.value || "").trim();
       if (!targetRoot) {
-        showBanner("이동할 해성계 성부를 입력하거나 선택해 주세요.");
-        inp?.focus();
+        showBanner("이동할 해성계 성부를 선택하거나 새 성부 1글자를 입력해 주세요.");
+        (newInp || sel)?.focus();
         return;
       }
       if (targetRoot === sourceRoot) {
         showBanner("현재와 같은 해성계입니다.");
-        return;
-      }
-      if (!appState.groupMap[targetRoot]) {
-        showBanner(`[${targetRoot}] 해성계가 전체표에 없습니다.`);
         return;
       }
       if (isCharInGroup(targetRoot, ch)) {
@@ -7809,7 +8094,7 @@
         }
         return;
       }
-      approveCharacterMove(sourceRoot, rowNum, targetRoot);
+      approveCharacterMove(sourceRoot, rowNum, targetRoot, true);
     }
 
     function executeCharacterExclusion(sourceRoot, rowNum) {
@@ -7826,8 +8111,12 @@
       }).webAppExcludeCharacterGroup(appState.secretKey, sourceRoot, rowNum);
     }
 
-    function approveCharacterMove(sourceRoot, rowNum, targetRoot) {
-      if (!confirm(`${targetRoot} 해성계로 이 한자를 이동할까요?\n기존 학습 내용은 유지됩니다.`)) return;
+    function approveCharacterMove(sourceRoot, rowNum, targetRoot, exactRoot) {
+      const exists = Boolean(appState.groupMap[targetRoot]);
+      const msg = exists
+        ? `[${targetRoot}] 해성계로 이 한자를 이동할까요?\n기존 학습 내용은 유지됩니다.`
+        : `새 [${targetRoot}] 해성계를 만들어 이 한자를 이동할까요?\n기존 학습 내용은 유지됩니다.`;
+      if (!confirm(msg)) return;
       setReanalysisBusy(true);
       google.script.run.withSuccessHandler(data => {
         setReanalysisBusy(false);
@@ -7845,7 +8134,7 @@
           return;
         }
         showBanner("이동 실패: " + msg);
-      }).webAppMoveCharacterGroup(appState.secretKey, sourceRoot, rowNum, targetRoot);
+      }).webAppMoveCharacterGroup(appState.secretKey, sourceRoot, rowNum, targetRoot, Boolean(exactRoot));
     }
 
     function approveTradAnnotation(sourceRoot, rowNum, tradChar) {
