@@ -5271,8 +5271,11 @@
     }
 
     function syncNavBackButton() {
+      const hasHist = appState.navHistory.length > 0;
       const btn = document.getElementById("headerBackBtn");
-      if (btn) btn.style.display = appState.navHistory.length > 0 ? "inline-flex" : "none";
+      if (btn) btn.style.display = hasHist ? "inline-flex" : "none";
+      const brandBtn = document.querySelector("#appHeader .nv-brand-btn");
+      if (brandBtn) brandBtn.style.display = hasHist ? "none" : "";
     }
 
     function switchTab(tab, opts) {
@@ -6826,26 +6829,46 @@
       renderSeriesSheet();
     }
 
+    function closeSeriesSheetImmediate() {
+      const el = document.getElementById("seriesSheet");
+      if (el) el.classList.remove("is-open", "is-closing");
+      const body = document.getElementById("seriesSheetBody");
+      cleanupStrokeBoxes(body);
+      if (body) body.innerHTML = "";
+      appState.sheetTargetChars = null;
+      appState.sheetTargetRoot = null;
+      refreshSeriesStrip();
+    }
+
     function openSeriesSheetByRoot(evt, rootChar) {
       if (evt) evt.stopPropagation();
       const cleanRoot = String(rootChar || "").trim();
       const targetGroup = cleanRoot ? appState.groupMap[cleanRoot] : null;
       if (!targetGroup) return;
 
-      // 시트가 열려 있었다면 먼저 닫고 원래 탭/위치/필터 상태를 스택에 저장
-      if (appState.sheetTargetChars) {
-        closeSeriesSheet();
-      }
-
       const searchEl = document.getElementById("allSearchInput");
+      const sheetBody = document.getElementById("seriesSheetBody");
+      const hasOpenSheet = Boolean(appState.sheetTargetChars && appState.sheetTargetChars.length);
       appState.navHistory.push({
         tab: appState.activeTab,
         scrollY: getCurrentScrollY(),
         allSearch: searchEl ? searchEl.value : "",
         starredOnly: appState.starredOnly,
-        unanalyzedOnly: appState.unanalyzedOnly
+        unanalyzedOnly: appState.unanalyzedOnly,
+        openRoots: Array.from(appState.openRoots),
+        reviewCurrentQRow: appState.reviewCurrentQRow,
+        reviewIndex: appState.reviewIndex,
+        reviewSelectedChar: appState.reviewSelectedChar,
+        reviewShowNotes: appState.reviewShowNotes,
+        sheetTargetChars: hasOpenSheet ? appState.sheetTargetChars.slice() : null,
+        sheetAllChars: (hasOpenSheet && Array.isArray(appState.sheetAllChars)) ? appState.sheetAllChars.slice() : null,
+        sheetScrollTop: (hasOpenSheet && sheetBody) ? sheetBody.scrollTop : 0
       });
       syncNavBackButton();
+
+      if (hasOpenSheet) {
+        closeSeriesSheetImmediate();
+      }
 
       // 전체표 필터/검색이 걸려 있어 대상 성부가 가려지지 않도록 일시 해제
       if (searchEl && searchEl.value) {
@@ -6884,12 +6907,11 @@
       const prev = appState.navHistory.pop();
       syncNavBackButton();
 
-      // 이전 전체표 필터/검색 상태 복원
+      // 이전 전체표 필터/검색 및 열린 해성계 상태 복원
       const searchEl = document.getElementById("allSearchInput");
       if (searchEl && typeof prev.allSearch === "string" && searchEl.value !== prev.allSearch) {
         searchEl.value = prev.allSearch;
         syncSearchClearButton();
-        appState.staleTabs.all = true;
       }
       if (typeof prev.starredOnly === "boolean" && appState.starredOnly !== prev.starredOnly) {
         appState.starredOnly = prev.starredOnly;
@@ -6897,16 +6919,34 @@
         document.getElementById("scopeStarBtn")?.classList.toggle("is-active", prev.starredOnly);
         const thumb = document.getElementById("allScopeThumb");
         if (thumb) thumb.style.transform = prev.starredOnly ? "translateX(100%)" : "translateX(0)";
-        appState.staleTabs.all = true;
       }
       if (typeof prev.unanalyzedOnly === "boolean" && appState.unanalyzedOnly !== prev.unanalyzedOnly) {
         appState.unanalyzedOnly = prev.unanalyzedOnly;
         document.getElementById("menuUnanalyzedToggle")?.classList.toggle("is-checked", prev.unanalyzedOnly);
-        appState.staleTabs.all = true;
+      }
+      if (Array.isArray(prev.openRoots)) {
+        appState.openRoots = new Set(prev.openRoots);
+      }
+      appState.staleTabs.all = true;
+
+      const targetTab = prev.tab || "review";
+      if (targetTab === "review") {
+        const ordered = getOrderedQueue();
+        if (prev.reviewCurrentQRow) {
+          const foundIdx = ordered.findIndex(it => it.qRow === prev.reviewCurrentQRow);
+          if (foundIdx !== -1) appState.reviewIndex = foundIdx;
+          else if (typeof prev.reviewIndex === "number") appState.reviewIndex = prev.reviewIndex;
+          appState.reviewCurrentQRow = prev.reviewCurrentQRow;
+        } else if (typeof prev.reviewIndex === "number") {
+          appState.reviewIndex = prev.reviewIndex;
+        }
+        if (typeof prev.reviewSelectedChar === "string") appState.reviewSelectedChar = prev.reviewSelectedChar;
+        if (typeof prev.reviewShowNotes === "boolean") appState.reviewShowNotes = prev.reviewShowNotes;
+        appState.staleTabs.review = true;
       }
 
-      switchTab(prev.tab || "review", { keepHistory: true, skipScrollTop: true });
-      requestAnimationFrame(() => {
+      switchTab(targetTab, { keepHistory: true, skipScrollTop: true });
+      requestAnimationFrame(() => requestAnimationFrame(() => {
         const y = Math.max(0, Number(prev.scrollY) || 0);
         if (isMobileScrollMode()) {
           window.scrollTo({ top: y, behavior: "auto" });
@@ -6914,8 +6954,15 @@
           const ws = document.getElementById("workspaceScroll");
           if (ws) ws.scrollTop = y;
         }
+        if (Array.isArray(prev.sheetTargetChars) && prev.sheetTargetChars.length) {
+          openSeriesSheet(prev.sheetTargetChars, prev.sheetAllChars || prev.sheetTargetChars);
+          requestAnimationFrame(() => {
+            const sb = document.getElementById("seriesSheetBody");
+            if (sb) sb.scrollTop = Math.max(0, Number(prev.sheetScrollTop) || 0);
+          });
+        }
         syncScrollChrome();
-      });
+      }));
     }
 
     function renderSeriesSheet() {
