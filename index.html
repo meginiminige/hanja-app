@@ -6305,7 +6305,7 @@
         const countLabel = g ? `${g.nonPassCount}${g.passCount > 0 ? "·" + g.passCount : ""}자` : "";
         const splitTag = (g && g.splitCount > 1) ? ` <span class="nv-match-tag">${g.splitIndex}/${g.splitCount}</span>` : "";
         return `
-          <button class="nv-choice-opt ${isSelected ? "is-selected" : ""}" onclick="pickSeriesChoice('${esc(ch)}', ${m.rowNum}, this)">
+          <button class="nv-choice-opt ${isSelected ? "is-selected" : ""}" data-rownum="${m.rowNum}" onclick="pickSeriesChoice('${esc(ch)}', ${m.rowNum}, this)">
             <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(m.root)}</span>
             <div style="flex:1;min-width:0;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:600;">
@@ -6326,7 +6326,7 @@
         if (!existingRoots.has(ch)) {
           const existsGrp = Boolean(appState.groupMap[ch]);
           opts.push(`
-            <button class="nv-choice-opt" onclick="pickForceRootChoice('${esc(ch)}', '${esc(ch)}', this)">
+            <button class="nv-choice-opt" data-forceroot="${esc(ch)}" onclick="pickForceRootChoice('${esc(ch)}', '${esc(ch)}', this)">
               <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(ch)}</span>
               <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">
                 <span>[${esc(ch)}] 자체를 대표한자로 ${existsGrp ? "합류" : "새 그룹 만들기"}</span>
@@ -6339,7 +6339,7 @@
           if (!p || existingRoots.has(p)) return;
           const existsGrp = Boolean(appState.groupMap[p]);
           opts.push(`
-            <button class="nv-choice-opt" onclick="pickForceRootChoice('${esc(ch)}', '${esc(p)}', this)">
+            <button class="nv-choice-opt" data-forceroot="${esc(p)}" onclick="pickForceRootChoice('${esc(ch)}', '${esc(p)}', this)">
               <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(p)}</span>
               <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">
                 <span>상위 부품 [${esc(p)}] 그룹으로 등록</span>
@@ -6361,7 +6361,7 @@
 
         ambiguous.forEach(ch => {
           const list = appState.charMatches[ch];
-          appState.choiceSelection[ch] = list[0].rowNum;
+          appState.choiceSelection[ch] = [list[0].rowNum];
           const existingRoots = new Set(list.map(m => m.root));
           const extraNew = allowNewGroup ? buildForceRootOptsHtml(ch, candMap[ch], existingRoots) : "";
           blocks.push(`
@@ -6375,7 +6375,7 @@
 
         singleExisting.forEach(ch => {
           const m = appState.charMatches[ch][0];
-          appState.choiceSelection[ch] = m.rowNum;
+          appState.choiceSelection[ch] = [m.rowNum];
           const existingRoots = new Set([m.root]);
           blocks.push(`
             <div class="nv-choice-group">
@@ -6391,7 +6391,7 @@
           blocks.push(`
             <div class="nv-choice-group">
               <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 대표한자(성부) 선택</div>
-              <button class="nv-choice-opt is-selected" onclick="pickForceRootChoice('${esc(ch)}', '', this)">
+              <button class="nv-choice-opt is-selected" data-forceroot="" onclick="pickForceRootChoice('${esc(ch)}', '', this)">
                 <span style="font-size:14px;font-weight:700;width:30px;text-align:center;flex-shrink:0;color:var(--nv-accent);">AI</span>
                 <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">AI 자동 분류 (기본)</div>
               </button>
@@ -6421,27 +6421,68 @@
       }
     }
 
+    function ensureChoiceList(ch) {
+      if (!Array.isArray(appState.choiceSelection[ch])) {
+        appState.choiceSelection[ch] = appState.choiceSelection[ch] ? [appState.choiceSelection[ch]] : [];
+      }
+      if (!Array.isArray(appState.forceRootSelection[ch])) {
+        appState.forceRootSelection[ch] = appState.forceRootSelection[ch] ? [appState.forceRootSelection[ch]] : [];
+      }
+    }
+
+    function syncChoiceGroupUi(grp, ch) {
+      if (!grp) return;
+      const rowSet = new Set(appState.choiceSelection[ch] || []);
+      const rootSet = new Set(appState.forceRootSelection[ch] || []);
+      grp.querySelectorAll(".nv-choice-opt").forEach(o => {
+        const rNum = Number(o.getAttribute("data-rownum") || 0);
+        const fRoot = o.getAttribute("data-forceroot") || "";
+        const isSel = rNum ? rowSet.has(rNum) : (fRoot ? rootSet.has(fRoot) : (!rowSet.size && !rootSet.size));
+        o.classList.toggle("is-selected", isSel);
+      });
+    }
+
     function pickSeriesChoice(ch, rowNum, btnEl) {
-      delete appState.forceRootSelection[ch];
-      appState.choiceSelection[ch] = rowNum;
-      const grp = btnEl ? btnEl.closest(".nv-choice-group") : null;
-      if (grp) grp.querySelectorAll(".nv-choice-opt").forEach(o => o.classList.remove("is-selected"));
-      if (btnEl) btnEl.classList.add("is-selected");
+      ensureChoiceList(ch);
+      const list = appState.choiceSelection[ch];
+      const idx = list.indexOf(rowNum);
+      if (idx >= 0) {
+        if (list.length + (appState.forceRootSelection[ch] || []).length > 1) list.splice(idx, 1);
+      } else {
+        list.push(rowNum);
+      }
+      syncChoiceGroupUi(btnEl ? btnEl.closest(".nv-choice-group") : null, ch);
     }
 
     function pickForceRootChoice(ch, forceRoot, btnEl) {
-      delete appState.choiceSelection[ch];
-      if (forceRoot) appState.forceRootSelection[ch] = forceRoot;
-      else delete appState.forceRootSelection[ch];
-      const grp = btnEl ? btnEl.closest(".nv-choice-group") : null;
-      if (grp) grp.querySelectorAll(".nv-choice-opt").forEach(o => o.classList.remove("is-selected"));
-      if (btnEl) btnEl.classList.add("is-selected");
+      ensureChoiceList(ch);
+      const list = appState.forceRootSelection[ch];
+      if (!forceRoot) {
+        appState.choiceSelection[ch] = [];
+        appState.forceRootSelection[ch] = [];
+      } else {
+        const idx = list.indexOf(forceRoot);
+        if (idx >= 0) {
+          if (list.length + (appState.choiceSelection[ch] || []).length > 1) list.splice(idx, 1);
+        } else {
+          list.push(forceRoot);
+        }
+      }
+      syncChoiceGroupUi(btnEl ? btnEl.closest(".nv-choice-group") : null, ch);
     }
 
     function finishSeriesChoice(confirmed) {
       const cb = appState.choiceCallback;
-      const map = Object.assign({}, appState.choiceSelection);
-      const forceMap = Object.assign({}, appState.forceRootSelection);
+      const map = {};
+      const forceMap = {};
+      Object.keys(appState.choiceSelection).forEach(ch => {
+        const v = appState.choiceSelection[ch];
+        map[ch] = Array.isArray(v) ? v.slice() : (v ? [v] : []);
+      });
+      Object.keys(appState.forceRootSelection).forEach(ch => {
+        const v = appState.forceRootSelection[ch];
+        forceMap[ch] = Array.isArray(v) ? v.slice() : (v ? [v] : []);
+      });
       appState.choiceCallback = null;
       appState.choiceSelection = {};
       appState.forceRootSelection = {};
