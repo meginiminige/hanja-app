@@ -3865,6 +3865,7 @@
       recentSelectedChars: {},
       sheetTargetChars: null,
       sheetAllChars: null,
+      sheetTargetRoot: null,
       choiceSelection: {},
       forceRootSelection: {},
       choiceCallback: null,
@@ -5947,6 +5948,7 @@
         const hasSent = r.sentence && r.sentence !== "-";
         const wordBmOn = Boolean(appState.bookmarkById["wd_" + r.rowNum]);
         const charBmOn = Boolean(appState.bookmarkById["ch_" + r.rowNum]);
+        const hasSubSeries = Boolean(r.simp && r.simp !== g.root && appState.groupMap[r.simp]);
 
         const wordsTextHtml = q ? markText(r.words, q) : esc(r.words);
         const wordsRevealHtml = hasWordsPy
@@ -5976,6 +5978,7 @@
                   <div class="nv-row-pinyin nv-pinyin">${q ? markText(r.pinyin || "-", q) : esc(r.pinyin || "-")}</div>
                   ${r.hunum && r.hunum !== "-" ? `<div class="nv-row-hunum">${q ? markText(r.hunum, q) : esc(r.hunum)}</div>` : ""}
                   <div style="display:inline-flex;align-items:center;gap:2px;margin-top:3px;">
+                    ${hasSubSeries ? `<button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" onclick="openSeriesSheetByRoot(event, '${esc(r.simp).replace(/'/g, "\'")}')" title="[${esc(r.simp)}] 하위 해성계 열기" aria-label="하위 해성계 열기">↗</button>` : ""}
                     <button type="button" class="nv-icon-btn nv-char-desktop-reanalyze" onclick="triggerCharacterSwipeReanalysis(event, this)" title="한자 재분석" aria-label="한자 재분석">${SVG_REFRESH}</button>
                     <button class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="ch_${r.rowNum}" onclick="toggleCharacterBookmark(event, ${r.rowNum})" title="한자 북마크" aria-label="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                   </div>
@@ -6797,6 +6800,7 @@
 
     /* Series Sheet */
     function openSeriesSheet(targetChars, allChars) {
+      appState.sheetTargetRoot = null;
       appState.sheetTargetChars = targetChars;
       appState.sheetAllChars = allChars || targetChars;
       const title = document.getElementById("seriesSheetTitle");
@@ -6805,11 +6809,32 @@
       renderSeriesSheet();
     }
 
+    function openSeriesSheetByRoot(evt, rootChar) {
+      if (evt) evt.stopPropagation();
+      const cleanRoot = String(rootChar || "").trim();
+      if (!cleanRoot || !appState.groupMap[cleanRoot]) return;
+      appState.sheetTargetRoot = cleanRoot;
+      appState.sheetTargetChars = [cleanRoot];
+      appState.sheetAllChars = [cleanRoot];
+      const title = document.getElementById("seriesSheetTitle");
+      if (title) title.textContent = `해성계 (${cleanRoot})`;
+      document.getElementById("seriesSheet")?.classList.add("is-open");
+      renderSeriesSheet();
+    }
+
     function renderSeriesSheet() {
       const body = document.getElementById("seriesSheetBody");
       cleanupStrokeBoxes(body);
       if (!body) return;
-      body.innerHTML = buildSeriesSectionsHtml(appState.sheetTargetChars, appState.sheetAllChars);
+      if (appState.sheetTargetRoot) {
+        const list = appState.groupsByRoot[appState.sheetTargetRoot] || (appState.groupMap[appState.sheetTargetRoot] ? [appState.groupMap[appState.sheetTargetRoot]] : []);
+        const hlSet = new Set([appState.sheetTargetRoot]);
+        body.innerHTML = list.length
+          ? list.map(g => buildSeriesSectionHtml(g, hlSet)).join("")
+          : `<div class="nv-grouped-list"><div class="nv-empty"><div class="nv-empty-sub">일치하는 해성계가 없습니다.</div></div></div>`;
+      } else {
+        body.innerHTML = buildSeriesSectionsHtml(appState.sheetTargetChars, appState.sheetAllChars);
+      }
       attachStrokeObserver(body);
       body.querySelectorAll(".nv-series-section").forEach(sec => syncSectionBulkLabel(sec));
       refreshSeriesStrip();
@@ -6821,6 +6846,7 @@
         cleanupStrokeBoxes(body);
         if (body) body.innerHTML = "";
         appState.sheetTargetChars = null;
+        appState.sheetTargetRoot = null;
         refreshSeriesStrip();
       });
     }
