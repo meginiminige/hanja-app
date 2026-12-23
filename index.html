@@ -5899,7 +5899,11 @@
     }
 
     function formatWordsPinyinDisplay(raw) {
-      return esc(raw).replace(/(\([^)]+\))/g, '<span class="nv-pinyin" style="color:var(--nv-label-primary);">$1</span>');
+      return esc(raw).replace(/([(\（])([^)\）]+)([)\）])/g, (full, open, body, close) => {
+        if (/[\uAC00-\uD7A3\u3130-\u318F\u4E00-\u9FFF]/.test(body)) return full;
+        if (!/[a-zA-Zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/.test(body)) return full;
+        return `<span class="nv-pinyin" style="color:var(--nv-label-primary);">${open}${body}${close}</span>`;
+      });
     }
 
     function buildCharacterRowsHtml(g, hlSet, searchQ) {
