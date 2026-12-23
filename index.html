@@ -3700,7 +3700,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -7538,6 +7538,17 @@
         </div>
       ` : "";
 
+      const suggestedTrad = String(result?.suggestedTradChar || "").trim();
+      const suggestedDisplay = String(result?.suggestedDisplay || "").trim();
+      const curDisplay = String(result?.currentDisplay || target.char || "").trim();
+      const escTrad = esc(suggestedTrad).replace(/'/g, "\\'");
+      const tradAnnotateHtml = (suggestedTrad && suggestedDisplay && !result?.hasTradAnnotation) ? `
+        <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--nv-accent-tint);border:0.5px solid var(--nv-accent-border);">
+          <div style="font-size:12.5px;color:var(--nv-label-secondary);margin-bottom:8px;">간체자에서는 공통 성부가 보이지 않지만 번체자에서 확인됩니다.</div>
+          <button type="button" class="nv-btn nv-btn-filled nv-btn-block nv-zh-simp" onclick="approveTradAnnotation('${escRoot}',${target.rowNum},'${escTrad}')">번체 병기 적용 (${esc(curDisplay)} → ${esc(suggestedDisplay)})</button>
+        </div>
+      ` : "";
+
       body.innerHTML = `
         <div class="nv-grouped-list" style="padding:14px;">
           <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">${esc(target.char)} · 현재 그룹 ${esc(target.root)}</div>
@@ -7545,6 +7556,7 @@
           <div style="font-size:13px;color:var(--nv-label-secondary);margin-bottom:12px;">신뢰도: ${esc(result?.confidence || "판단 보류")}</div>
           <div style="font-size:14px;line-height:1.6;white-space:pre-wrap;">${esc(result?.reason || "분석 근거가 반환되지 않았습니다.")}</div>
           ${result?.idsEvidence ? `<div style="margin-top:12px;padding-top:12px;border-top:0.5px solid var(--nv-separator);font-size:13px;color:var(--nv-label-secondary);"><strong>IDS 구조 근거</strong><div style="margin-top:5px;white-space:pre-wrap;">${esc(result.idsEvidence)}</div></div>` : ""}
+          ${tradAnnotateHtml}
           ${candidatesHtml}
           <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
             <div style="font-size:13px;font-weight:700;margin-bottom:8px;">직접 정리</div>
@@ -7620,6 +7632,23 @@
         }
         showBanner("이동 실패: " + msg);
       }).webAppMoveCharacterGroup(appState.secretKey, sourceRoot, rowNum, targetRoot);
+    }
+
+    function approveTradAnnotation(sourceRoot, rowNum, tradChar) {
+      const ch = (activeCharAction && activeCharAction.char) || "";
+      const preview = ch ? `${ch}(${tradChar})` : tradChar;
+      if (!confirm(`표기를 [${preview}]로 번체 병기할까요?\n기존 뜻·병음·예문·북마크는 그대로 유지됩니다.`)) return;
+      setReanalysisBusy(true);
+      google.script.run.withSuccessHandler(data => {
+        setReanalysisBusy(false);
+        if (data) ingestServerPayload(data);
+        closeReanalysisSheet();
+        renderCurrentPage(true);
+        showBanner(`번체 병기 적용 완료 (${(data && data.display) || preview})`);
+      }).withFailureHandler(err => {
+        setReanalysisBusy(false);
+        showBanner("번체 병기 실패: " + (err && err.message || err));
+      }).webAppApplyTradAnnotation(appState.secretKey, sourceRoot, rowNum, tradChar);
     }
 
     function approveCharacterExclusion(sourceRoot, rowNum) {
