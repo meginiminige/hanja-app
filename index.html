@@ -5193,7 +5193,9 @@
         } else if (r.type === "reanalyzeSeries" && r.result) {
           const sr = r.result;
           const parts = [];
-          if (sr.suspectCount > 0) parts.push(`2차·애매 ${sr.suspectCount}자`);
+          if (sr.proposalCharCount > 0) parts.push(`분리제안 ${sr.proposalCharCount}자`);
+          if (sr.smallSecondaryCount > 0) parts.push(`소규모2차 ${sr.smallSecondaryCount}자`);
+          if (sr.suspectCount > 0) parts.push(`애매 ${sr.suspectCount}자`);
           if (sr.delegatedCount > 0) parts.push(`하위분리 ${sr.delegatedCount}자`);
           if (sr.movedCount > 0) parts.push(`오탐 ${sr.movedCount}자`);
           const extra = parts.length ? " · " + parts.join(" · ") : "";
@@ -7981,11 +7983,16 @@
 
       const root = String(report.root || "");
       const escRoot = esc(root).replace(/'/g, "\\'");
+      const proposals = Array.isArray(report.secondaryProposals) ? report.secondaryProposals : [];
+      const smallSec = Array.isArray(report.smallSecondary) ? report.smallSecondary : [];
       const suspect = Array.isArray(report.suspectSecondary) ? report.suspectSecondary : [];
       const added = Array.isArray(report.added) ? report.added : [];
       const kept = Array.isArray(report.kept) ? report.kept : [];
       const delegated = Array.isArray(report.delegated) ? report.delegated : [];
       const excluded = Array.isArray(report.excluded) ? report.excluded : [];
+
+      const proposalCharCount = proposals.reduce((acc, p) => acc + ((p.items || []).length), 0);
+      const smallSecCharCount = smallSec.reduce((acc, g) => acc + ((g.items || []).length), 0);
 
       const seenOptRoots = new Set();
       const groupOptionsHtml = appState.groups
@@ -7999,7 +8006,6 @@
 
       const buildCheckRow = (it, tagHtml) => {
         const ch = String(it.simp || "");
-        const escCh = esc(ch).replace(/'/g, "\\'");
         const parentAttr = it.parent ? ` data-parent="${esc(it.parent)}"` : "";
         return `
           <label class="nv-choice-opt" style="margin-top:6px;padding:9px 10px;cursor:pointer;gap:10px;"${parentAttr}>
@@ -8013,13 +8019,73 @@
         `;
       };
 
+      const proposalsHtml = proposals.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;color:var(--nv-accent);margin-bottom:4px;">2차 파생자 분리 제안 · 직전 파생자별 (${proposalCharCount}자)</div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:8px;">기존 하위 해성계가 있더라도 자동 분리하지 않고 먼저 물어봅니다. 옮기지 않고 유지해도 목록에 '↳ 직전성부' 표식이 표시됩니다.</div>
+          ${proposals.map(prop => {
+            const pRoot = String(prop.parent || "");
+            const escPRoot = esc(pRoot).replace(/'/g, "\\'");
+            const items = Array.isArray(prop.items) ? prop.items : [];
+            const statusTag = prop.groupExists
+              ? `<span class="nv-match-tag">기존 [${esc(pRoot)}] 있음 · 비-PASS ${Number(prop.nonPassCount || 0)}자</span>`
+              : `<span class="nv-match-tag">새 그룹 가능 · 비-PASS ${Number(prop.nonPassCount || 0)}자</span>`;
+            const moveBtnLabel = prop.groupExists
+              ? `기존 [${esc(pRoot)}]로 이동·병합 (${items.length}자)`
+              : `[${esc(pRoot)}] 새 그룹 생성 후 이동 (${items.length}자)`;
+            return `
+              <div style="margin-top:8px;padding:10px;border-radius:10px;background:var(--nv-bg-grouped-secondary);border:0.5px solid var(--nv-accent-border);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                  <strong class="nv-zh-simp" style="font-size:14.5px;">[${esc(pRoot)}] 계열</strong>
+                  ${statusTag}
+                </div>
+                ${items.map(it => {
+                  const secTag = `<span class="nv-sec-parent-chip nv-zh-simp" style="cursor:default;">↳ ${esc(it.secondaryParent || pRoot)}</span>`;
+                  const dupTag = it.alreadyInChildGroup ? `<span class="nv-match-tag">이미 [${esc(pRoot)}]에 등록됨</span>` : "";
+                  const newTag = it.isNew ? `<span style="font-size:11px;color:var(--nv-system-green);font-weight:600;">신규</span>` : "";
+                  return buildCheckRow(it, secTag + dupTag + newTag);
+                }).join("")}
+                <div style="display:flex;gap:8px;margin-top:10px;">
+                  <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="flex:1.2;min-height:36px;" onclick="executeSeriesProposalAction('${escRoot}', '${escPRoot}', 'move')">${moveBtnLabel}</button>
+                  <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" style="flex:0.9;min-height:36px;" onclick="executeSeriesProposalAction('${escRoot}', '${escPRoot}', 'marksecondary')">유지 (↳ ${esc(pRoot)})</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
+      const smallSecHtml = smallSec.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">현재 그룹 유지 · 2차 파생 표식 적용 (${smallSecCharCount}자)</div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">비-PASS 3자 이하이거나 사용자가 유지를 선택한 계열입니다. 별도 그룹 없이 한자 옆에 '↳ 직전성부'로 표시됩니다.</div>
+          ${smallSec.map(sg => {
+            const pRoot = String(sg.parent || "");
+            const items = Array.isArray(sg.items) ? sg.items : [];
+            const desc = sg.manualKept
+              ? `현재 그룹 유지 (↳ ${esc(pRoot)} 표식)`
+              : `비-PASS ${Number(sg.nonPassCount || 0)}자 · 3자 이하라 별도 그룹 미생성`;
+            return `
+              <div style="margin-top:8px;">
+                <div style="font-size:12.5px;font-weight:700;color:var(--nv-label-secondary);margin-bottom:2px;" class="nv-zh-simp">[${esc(pRoot)}] 계열 · ${desc}</div>
+                ${items.map(it => {
+                  const secTag = `<span class="nv-sec-parent-chip nv-zh-simp" style="cursor:default;">↳ ${esc(it.secondaryParent || pRoot)}</span>`;
+                  const newTag = it.isNew ? `<span style="font-size:11px;color:var(--nv-system-green);font-weight:600;">신규</span>` : "";
+                  return buildCheckRow(it, secTag + newTag);
+                }).join("")}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
       const suspectHtml = suspect.length ? `
         <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-            <span style="font-size:13px;font-weight:700;color:var(--nv-accent);">2차 파생 의심 · 애매함 (${suspect.length}자)</span>
+            <span style="font-size:13px;font-weight:700;color:var(--nv-accent);">1차·2차 경계 애매함 (${suspect.length}자)</span>
             <button type="button" class="nv-btn-plain nv-btn-sm" onclick="selectAllSeriesReportSuspects()">전체 선택</button>
           </div>
-          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">하위 그룹이 아직 없어 누락 방지를 위해 임시 유지했습니다. 아래에서 직접 분리하거나 제외할 수 있습니다.</div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">경계가 애매한 글자입니다. 체크해서 이동하거나 2차 표식(↳ 성부) 지정·제외할 수 있습니다.</div>
           ${suspect.map(it => {
             const badge = it.tier === "secondary"
               ? `<span class="nv-match-tag">2차 파생${it.parent ? " · " + esc(it.parent) : ""}</span>`
@@ -8032,22 +8098,22 @@
 
       const addedHtml = added.length ? `
         <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
-          <div style="font-size:13px;font-weight:700;color:var(--nv-system-green);margin-bottom:4px;">신규 추가됨 (${added.length}자)</div>
-          ${added.map(it => buildCheckRow(it, `<span style="font-size:11px;font-weight:600;color:var(--nv-system-green);">신규 추가</span>`)).join("")}
+          <div style="font-size:13px;font-weight:700;color:var(--nv-system-green);margin-bottom:4px;">1차 파생 · 신규 추가됨 (${added.length}자)</div>
+          ${added.map(it => buildCheckRow(it, `<span style="font-size:11px;font-weight:600;color:var(--nv-system-green);">1차 신규</span>`)).join("")}
         </div>
       ` : "";
 
       const keptHtml = kept.length ? `
         <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
-          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">유지됨 · 1차 파생 (${kept.length}자)</div>
-          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">AI가 1차로 분류했더라도 2차라고 판단되면 체크해서 직접 분리·제외할 수 있습니다.</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">1차 파생 · 유지됨 (${kept.length}자)</div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">AI가 1차로 분류했더라도 2차라고 판단되면 체크해서 직접 분리·표식 지정·제외할 수 있습니다.</div>
           ${kept.map(it => buildCheckRow(it, `<span style="font-size:11px;color:var(--nv-label-tertiary);">1차 유지</span>`)).join("")}
         </div>
       ` : "";
 
       const delegatedHtml = delegated.length ? `
         <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
-          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">기존 하위 해성계로 자동 분리됨 (${delegated.length}자)</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">하위 해성계로 분리·이동됨 (${delegated.length}자)</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
             ${delegated.map(d => `<span class="nv-zh-simp" style="padding:4px 8px;border-radius:6px;background:var(--nv-fill-tertiary);font-size:13px;">${esc(d.display || d.simp)} → <strong>${esc(d.childRoot)}</strong>${d.mergedData ? " (데이터 병합)" : ""}</span>`).join("")}
           </div>
@@ -8065,7 +8131,7 @@
         </div>
       ` : "";
 
-      const hasSelectable = (suspect.length + added.length + kept.length) > 0;
+      const hasSelectable = (proposalCharCount + smallSecCharCount + suspect.length + added.length + kept.length) > 0;
       const controlsHtml = hasSelectable ? `
         <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--nv-separator);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -8077,19 +8143,23 @@
               <option value="">기존 해성계 선택…</option>
               ${groupOptionsHtml}
             </select>
-            <input id="seriesReportTargetInput" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:128px;height:36px;font-size:15px;" placeholder="새 성부 1자" oninput="const s=document.getElementById('seriesReportTargetSelect');if(this.value&&s)s.value='';" />
+            <input id="seriesReportTargetInput" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:128px;height:36px;font-size:15px;" placeholder="성부 1자" oninput="const s=document.getElementById('seriesReportTargetSelect');if(this.value&&s)s.value='';" />
           </div>
           <button type="button" class="nv-btn nv-btn-filled nv-btn-block" style="margin-top:10px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'move')">선택한 한자 지정 성부로 분리·이동</button>
+          <button type="button" class="nv-btn nv-btn-tinted nv-btn-block" style="margin-top:8px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'marksecondary')">현재 그룹에 유지하고 2차 표식(↳ 성부) 지정</button>
           <button type="button" class="nv-btn nv-btn-block" style="margin-top:8px;color:var(--nv-system-red);" onclick="executeSeriesBatchOrganize('${escRoot}', 'exclude')">선택한 한자 현재 해성계에서 제외</button>
         </div>
       ` : "";
 
+      const curTotal = kept.length + added.length + suspect.length + proposalCharCount + smallSecCharCount;
       body.innerHTML = `
         <div class="nv-grouped-list" style="padding:14px;">
-          <div style="font-size:15px;font-weight:700;margin-bottom:4px;" class="nv-zh-simp">[${esc(root)}] 현재 총 ${Number(report.totalCount || 0)}자</div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px;" class="nv-zh-simp">[${esc(root)}] 현재 총 ${curTotal}자</div>
           <div style="font-size:12.5px;color:var(--nv-label-secondary);">
-            유지 ${kept.length} · 추가 ${added.length} · 2차/애매 ${suspect.length} · 하위분리 ${delegated.length} · 제외 ${excluded.length}
+            1차 유지 ${kept.length} · 1차 추가 ${added.length} · 분리제안 ${proposalCharCount} · 유지2차 ${smallSecCharCount} · 애매 ${suspect.length} · 이동 ${delegated.length} · 제외 ${excluded.length}
           </div>
+          ${proposalsHtml}
+          ${smallSecHtml}
           ${suspectHtml}
           ${addedHtml}
           ${keptHtml}
@@ -8097,6 +8167,62 @@
           ${excludedHtml}
           ${controlsHtml}
         </div>`;
+    }
+
+    function executeSeriesProposalAction(sourceRoot, parentRoot, mode) {
+      if (!activeSeriesReport || !Array.isArray(activeSeriesReport.secondaryProposals)) return;
+      const prop = activeSeriesReport.secondaryProposals.find(p => p.parent === parentRoot);
+      if (!prop || !Array.isArray(prop.items) || !prop.items.length) return;
+      const chars = prop.items.map(it => it.simp).filter(Boolean);
+      if (!chars.length) return;
+
+      if (mode === "move") {
+        const msg = prop.groupExists
+          ? `[${parentRoot}] 계열 2차 파생자 ${chars.length}자(${chars.join("")})를 기존 [${parentRoot}] 해성계로 이동·병합할까요?\n(기존 학습 내용·북마크 보존, [${parentRoot}] 본인은 [${sourceRoot}]에 유지)`
+          : `새 [${parentRoot}] 해성계를 만들어 2차 파생자 ${chars.length}자(${chars.join("")})를 분리·이동할까요?\n([${parentRoot}] 본인은 양쪽 모두 연결·유지되며 기존 학습 내용·북마크 보존)`;
+        if (!confirm(msg)) return;
+      }
+
+      setReanalysisBusy(true);
+      google.script.run.withSuccessHandler(data => {
+        setReanalysisBusy(false);
+        if (data) ingestServerPayload(data);
+        renderCurrentPage(true);
+
+        if (activeSeriesReport) {
+          activeSeriesReport.secondaryProposals = (activeSeriesReport.secondaryProposals || []).filter(p => p.parent !== parentRoot);
+          if (mode === "move") {
+            const delList = activeSeriesReport.delegated || [];
+            prop.items.forEach(it => {
+              delList.push({
+                simp: it.simp,
+                display: it.display || it.simp,
+                childRoot: parentRoot,
+                mergedData: Boolean(data && data.mergedChars && data.mergedChars.includes(it.simp))
+              });
+            });
+            activeSeriesReport.delegated = delList;
+          } else {
+            const smList = activeSeriesReport.smallSecondary || [];
+            smList.push({
+              parent: parentRoot,
+              nonPassCount: prop.nonPassCount,
+              manualKept: true,
+              items: prop.items.map(it => Object.assign({}, it, { secondaryParent: parentRoot }))
+            });
+            activeSeriesReport.smallSecondary = smList;
+          }
+          renderSeriesReanalysisReport(activeSeriesReport);
+        }
+
+        const msg = mode === "move"
+          ? `[${parentRoot}] 계열 ${chars.length}자를 [${parentRoot}] 해성계로 분리·이동했습니다.`
+          : `[${parentRoot}] 계열 ${chars.length}자를 현재 그룹에 유지하고 '↳ ${parentRoot}' 표식을 적용했습니다.`;
+        showBanner(msg, { duration: 3200 });
+      }).withFailureHandler(err => {
+        setReanalysisBusy(false);
+        showBanner("처리 실패: " + (err && err.message || err));
+      }).webAppBatchOrganizeSeries(appState.secretKey, sourceRoot, chars, mode, parentRoot);
     }
 
     function onSeriesReportCheckChange() {
@@ -8153,23 +8279,25 @@
         return;
       }
       let targetRoot = "";
-      if (mode === "move") {
+      if (mode === "move" || mode === "marksecondary") {
         const selVal = (document.getElementById("seriesReportTargetSelect")?.value || "").trim();
         const inpVal = (document.getElementById("seriesReportTargetInput")?.value || "").trim();
         targetRoot = inpVal || selVal;
         if (!targetRoot) {
-          showBanner("이동할 기존 해성계를 선택하거나 새 성부 1글자를 입력해 주세요.");
+          showBanner("대상 성부를 선택하거나 1글자를 입력해 주세요.");
           return;
         }
         if (targetRoot === sourceRoot) {
           showBanner("현재 해성계와 같은 성부입니다.");
           return;
         }
-        const exists = Boolean(appState.groupMap[targetRoot]);
-        const msg = exists
-          ? `선택한 ${chars.length}자(${chars.join("")})를 기존 [${targetRoot}] 해성계로 분리·이동할까요?\n(기존 학습 내용·북마크 보존)`
-          : `새 [${targetRoot}] 해성계를 만들어 선택한 ${chars.length}자(${chars.join("")})를 분리·이동할까요?\n(기존 학습 내용·북마크 보존)`;
-        if (!confirm(msg)) return;
+        if (mode === "move") {
+          const exists = Boolean(appState.groupMap[targetRoot]);
+          const msg = exists
+            ? `선택한 ${chars.length}자(${chars.join("")})를 기존 [${targetRoot}] 해성계로 분리·이동할까요?\n(기존 학습 내용·북마크 보존)`
+            : `새 [${targetRoot}] 해성계를 만들어 선택한 ${chars.length}자(${chars.join("")})를 분리·이동할까요?\n(기존 학습 내용·북마크 보존)`;
+          if (!confirm(msg)) return;
+        }
       } else {
         if (!confirm(`선택한 ${chars.length}자(${chars.join("")})를 [${sourceRoot}] 해성계에서 제외할까요?\n(예문·★·북마크가 있는 행은 미분류로 안전 보존)`)) return;
       }
@@ -8182,18 +8310,38 @@
 
         if (activeSeriesReport) {
           const dispMap = {};
-          [...(activeSeriesReport.suspectSecondary || []), ...(activeSeriesReport.added || []), ...(activeSeriesReport.kept || [])].forEach(x => {
-            if (x && x.simp) dispMap[x.simp] = x.display || x.simp;
-          });
+          const collectItem = x => { if (x && x.simp) dispMap[x.simp] = x.display || x.simp; };
+          (activeSeriesReport.secondaryProposals || []).forEach(p => (p.items || []).forEach(collectItem));
+          (activeSeriesReport.smallSecondary || []).forEach(g => (g.items || []).forEach(collectItem));
+          (activeSeriesReport.suspectSecondary || []).forEach(collectItem);
+          (activeSeriesReport.added || []).forEach(collectItem);
+          (activeSeriesReport.kept || []).forEach(collectItem);
+
           const doneSet = new Set(chars);
+          activeSeriesReport.secondaryProposals = (activeSeriesReport.secondaryProposals || [])
+            .map(p => Object.assign({}, p, { items: (p.items || []).filter(x => !doneSet.has(x.simp)) }))
+            .filter(p => p.items.length > 0);
+          activeSeriesReport.smallSecondary = (activeSeriesReport.smallSecondary || [])
+            .map(g => Object.assign({}, g, { items: (g.items || []).filter(x => !doneSet.has(x.simp)) }))
+            .filter(g => g.items.length > 0);
           activeSeriesReport.suspectSecondary = (activeSeriesReport.suspectSecondary || []).filter(x => !doneSet.has(x.simp));
           activeSeriesReport.added = (activeSeriesReport.added || []).filter(x => !doneSet.has(x.simp));
           activeSeriesReport.kept = (activeSeriesReport.kept || []).filter(x => !doneSet.has(x.simp));
-          activeSeriesReport.totalCount = activeSeriesReport.suspectSecondary.length + activeSeriesReport.added.length + activeSeriesReport.kept.length;
+
           if (mode === "move") {
             const delList = activeSeriesReport.delegated || [];
             chars.forEach(c => delList.push({ simp: c, display: dispMap[c] || c, childRoot: targetRoot, mergedData: Boolean(data && data.mergedChars && data.mergedChars.includes(c)) }));
             activeSeriesReport.delegated = delList;
+          } else if (mode === "marksecondary") {
+            const smList = activeSeriesReport.smallSecondary || [];
+            const existingSg = smList.find(g => g.parent === targetRoot && g.manualKept);
+            const newItems = chars.map(c => ({ simp: c, display: dispMap[c] || c, parent: targetRoot, secondaryParent: targetRoot, note: "사용자 지정 2차 표식" }));
+            if (existingSg) {
+              existingSg.items = existingSg.items.concat(newItems);
+            } else {
+              smList.push({ parent: targetRoot, nonPassCount: newItems.length + 1, manualKept: true, items: newItems });
+            }
+            activeSeriesReport.smallSecondary = smList;
           } else {
             const exList = activeSeriesReport.excluded || [];
             chars.forEach(c => exList.push({ simp: c, display: dispMap[c] || c, preservedUnclassified: Boolean(data && data.preservedChars && data.preservedChars.includes(c)), reason: "사용자 직접 제외" }));
@@ -8203,7 +8351,9 @@
         }
         const summaryMsg = mode === "move"
           ? `${chars.length}자를 [${targetRoot}] 해성계로 분리·이동했습니다.`
-          : `${chars.length}자를 [${sourceRoot}] 해성계에서 제외했습니다.`;
+          : (mode === "marksecondary"
+              ? `${chars.length}자에 '↳ ${targetRoot}' 2차 표식을 적용했습니다.`
+              : `${chars.length}자를 [${sourceRoot}] 해성계에서 제외했습니다.`);
         showBanner(summaryMsg, { duration: 3200 });
       }).withFailureHandler(err => {
         setReanalysisBusy(false);
