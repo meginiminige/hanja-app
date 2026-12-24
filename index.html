@@ -66,6 +66,8 @@
       --nv-glass-header-blur: 24px;
       --nv-glass-tabbar-alpha: 0.78;
       --nv-glass-tabbar-blur: 26px;
+      --nv-glass-sheet-alpha: 0.78;
+      --nv-glass-sheet-blur: 28px;
 
       /* Palette Tokens (Light — Warm Amber/Gold #C88A00) */
       --nv-bg-primary: #F2F2F7;
@@ -1289,9 +1291,110 @@
 
     .nv-hanzi-freq-cluster {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 9px;
+      gap: 7px 9px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .nv-sec-parent-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--nv-accent-tint);
+      color: var(--nv-accent);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+    .nv-merge-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px var(--nv-sp-4);
+      background: var(--nv-accent-tint);
+      border-bottom: 0.5px solid var(--nv-accent-border);
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .nv-merge-banner-text {
+      flex: 1;
+      min-width: 0;
+      color: var(--nv-label-primary);
+    }
+    .nv-merge-banner-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       flex-shrink: 0;
+    }
+    .nv-sheet-breadcrumb {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 7px var(--nv-sp-4);
+      border-bottom: 0.5px solid var(--nv-separator-subtle);
+      overflow-x: auto;
+      scrollbar-width: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: transparent;
+    }
+    .nv-sheet-breadcrumb::-webkit-scrollbar { display: none; }
+    .nv-sheet-breadcrumb.is-visible { display: flex; }
+    .nv-crumb-btn {
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--nv-label-secondary);
+      background: var(--nv-fill-quaternary);
+      flex-shrink: 0;
+    }
+    .nv-crumb-btn.is-current {
+      background: var(--nv-accent-tint);
+      color: var(--nv-accent);
+      font-weight: 700;
+    }
+    .nv-crumb-sep {
+      color: var(--nv-label-tertiary);
+      font-size: 13px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    #seriesSheet .nv-sheet {
+      background: rgba(242, 242, 247, var(--nv-glass-sheet-alpha)) !important;
+      -webkit-backdrop-filter: saturate(190%) blur(var(--nv-glass-sheet-blur)) !important;
+      backdrop-filter: saturate(190%) blur(var(--nv-glass-sheet-blur)) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+    body.dark #seriesSheet .nv-sheet {
+      background: rgba(24, 24, 26, var(--nv-glass-sheet-alpha)) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 22px 56px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    #seriesSheet .nv-sheet-header {
+      background: transparent !important;
+    }
+    #seriesSheet .nv-series-section {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+    #seriesSheet .nv-char-row,
+    #seriesSheet .nv-char-swipe-track {
+      background: rgba(255, 255, 255, 0.68);
+    }
+    body.dark #seriesSheet .nv-series-section {
+      background: rgba(34, 34, 36, 0.74);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    body.dark #seriesSheet .nv-char-row,
+    body.dark #seriesSheet .nv-char-swipe-track {
+      background: rgba(34, 34, 36, 0.72);
     }
 
     .nv-stroke-box {
@@ -3601,6 +3704,20 @@
                   </div>
                 </div>
               </div>
+
+              <div class="nv-dual-slider-row">
+                <div class="nv-dual-head"><span>드릴다운 시트</span><span id="valGlassSheet" class="nv-dual-val nv-num">78% · 28px</span></div>
+                <div class="nv-dual-grid">
+                  <div class="nv-mini-slider">
+                    <div class="nv-mini-slider-lbl"><span>불투명도</span><span>15–100%</span></div>
+                    <input id="rngGlassSheetAlpha" type="range" min="15" max="100" step="1" oninput="applySettingsFromControls()" />
+                  </div>
+                  <div class="nv-mini-slider">
+                    <div class="nv-mini-slider-lbl"><span>블러</span><span>0–48px</span></div>
+                    <input id="rngGlassSheetBlur" type="range" min="0" max="48" step="1" oninput="applySettingsFromControls()" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -3610,6 +3727,7 @@
             <div class="nv-settings-card">
               <button class="nv-list-action-btn" onclick="syncFromServer()">시트 동기화</button>
               <button class="nv-list-action-btn" onclick="saveCurrentAsDefaultSettings()">현재 설정을 기본값으로 저장</button>
+              <button class="nv-list-action-btn" onclick="resetDismissedMergePairs()">무시한 통합 안내 초기화</button>
               <button class="nv-list-action-btn is-destructive" onclick="restoreDefaultSettings()">기본값 복원</button>
             </div>
           </div>
@@ -3628,6 +3746,7 @@
           <button class="nv-btn-plain" style="font-size:15px;" onclick="closeSeriesSheet()">완료</button>
         </div>
       </div>
+      <div id="seriesSheetBreadcrumb" class="nv-sheet-breadcrumb" aria-label="해성계 계보 경로"></div>
       <div id="seriesSheetBody" class="nv-sheet-body"></div>
     </div>
   </div>
@@ -3704,7 +3823,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -3815,6 +3934,8 @@
       glassHeaderBlur: 24,
       glassTabbarAlpha: 78,
       glassTabbarBlur: 26,
+      glassSheetAlpha: 78,
+      glassSheetBlur: 28,
       fontSimp: '"PingFang SC", "Hiragino Sans GB", sans-serif',
       fontTrad: '"PingFang TC", "Hiragino Sans CNS", sans-serif',
       fontKo: '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "SF Pro Text", sans-serif',
@@ -3870,6 +3991,8 @@
       sheetTargetChars: null,
       sheetAllChars: null,
       sheetTargetRoot: null,
+      sheetStack: [],
+      dismissedMergePairs: new Set(JSON.parse(localStorage.getItem("nv_dismissed_merge_pairs_v1") || "[]")),
       navHistory: [],
       choiceSelection: {},
       forceRootSelection: {},
@@ -4092,6 +4215,8 @@
       rootStyle.setProperty("--nv-glass-header-blur", p.glassHeaderBlur + "px");
       rootStyle.setProperty("--nv-glass-tabbar-alpha", (Number(p.glassTabbarAlpha) / 100).toFixed(2));
       rootStyle.setProperty("--nv-glass-tabbar-blur", p.glassTabbarBlur + "px");
+      rootStyle.setProperty("--nv-glass-sheet-alpha", (Number(p.glassSheetAlpha) / 100).toFixed(2));
+      rootStyle.setProperty("--nv-glass-sheet-blur", p.glassSheetBlur + "px");
 
       rootStyle.setProperty("--nv-font-simp", p.fontSimp);
       rootStyle.setProperty("--nv-font-trad", p.fontTrad);
@@ -4128,6 +4253,8 @@
       setVal("rngGlassHeaderBlur", p.glassHeaderBlur);
       setVal("rngGlassTabbarAlpha", p.glassTabbarAlpha);
       setVal("rngGlassTabbarBlur", p.glassTabbarBlur);
+      setVal("rngGlassSheetAlpha", p.glassSheetAlpha);
+      setVal("rngGlassSheetBlur", p.glassSheetBlur);
 
       setVal("fontSelectSimp", p.fontSimp);
       setVal("fontSelectTrad", p.fontTrad);
@@ -4148,6 +4275,7 @@
       setTxt("valGlassStrip", `${p.glassStripAlpha}% · ${p.glassStripBlur}px`);
       setTxt("valGlassHeader", `${p.glassHeaderAlpha}% · ${p.glassHeaderBlur}px`);
       setTxt("valGlassTabbar", `${p.glassTabbarAlpha}% · ${p.glassTabbarBlur}px`);
+      setTxt("valGlassSheet", `${p.glassSheetAlpha}% · ${p.glassSheetBlur}px`);
     }
 
     function applySettingsFromControls() {
@@ -4178,7 +4306,9 @@
         glassHeaderAlpha: Number(document.getElementById("rngGlassHeaderAlpha").value),
         glassHeaderBlur: Number(document.getElementById("rngGlassHeaderBlur").value),
         glassTabbarAlpha: Number(document.getElementById("rngGlassTabbarAlpha").value),
-        glassTabbarBlur: Number(document.getElementById("rngGlassTabbarBlur").value)
+        glassTabbarBlur: Number(document.getElementById("rngGlassTabbarBlur").value),
+        glassSheetAlpha: Number(document.getElementById("rngGlassSheetAlpha").value),
+        glassSheetBlur: Number(document.getElementById("rngGlassSheetBlur").value)
       });
       localStorage.setItem("nv_hanja_prefs_v3", JSON.stringify(appState.prefs));
       applyPrefsToDom();
@@ -4349,6 +4479,14 @@
       });
     }
 
+    function isSeriesSheetOpen() {
+      return Boolean(
+        (appState.sheetStack && appState.sheetStack.length > 0) ||
+        (appState.sheetTargetChars && appState.sheetTargetChars.length > 0) ||
+        appState.sheetTargetRoot
+      );
+    }
+
     function resetAllStrokeWriters() {
       appState.writerTimers.forEach(t => clearTimeout(t));
       appState.writerTimers.clear();
@@ -4359,7 +4497,7 @@
       });
       appState.writers.clear();
       document.querySelectorAll(".nv-stroke-box[data-char]").forEach(el => restoreGlyph(el));
-      const scope = appState.sheetTargetChars ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
+      const scope = isSeriesSheetOpen() ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
       if (appState.strokeAuto && scope) {
         scope.querySelectorAll(".nv-stroke-box[data-char]").forEach(el => {
           const rect = el.getBoundingClientRect();
@@ -4458,7 +4596,7 @@
         appState.writerTimers.clear();
         document.querySelectorAll(".nv-stroke-box[data-char]").forEach(el => restoreGlyph(el));
       } else {
-        const scope = appState.sheetTargetChars ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
+        const scope = isSeriesSheetOpen() ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
         if (scope) {
           scope.querySelectorAll(".nv-stroke-box[data-char]").forEach(el => {
             const rect = el.getBoundingClientRect();
@@ -4501,7 +4639,7 @@
         appState.staleTabs.all = false;
         renderAllSeries();
       }
-      if (appState.sheetTargetChars) renderSeriesSheet();
+      if (isSeriesSheetOpen()) renderSeriesSheet();
       refreshSeriesStrip();
     }
 
@@ -5284,7 +5422,7 @@
         appState.staleTabs.all = false;
         renderAllSeries();
       }
-      if (appState.sheetTargetChars) renderSeriesSheet();
+      if (isSeriesSheetOpen()) renderSeriesSheet();
       refreshSeriesStrip();
       renderMacSidebarQueue();
     }
@@ -5825,6 +5963,113 @@
       return matched.map(g => buildSeriesSectionHtml(g, hlSet)).join("");
     }
 
+    function getSmallGroupMergeSuggestions(g) {
+      if (!g || !g.root) return [];
+      const suggestions = [];
+      const seen = new Set();
+
+      // 정방향: 현재 그룹 안에 비-PASS 3자 이하(본인 포함)인 독립 하위 그룹이 존재할 때
+      for (const r of (g.rows || [])) {
+        if (!r.simp || r.simp === g.root) continue;
+        const childGrp = appState.groupMap[r.simp];
+        if (!childGrp || childGrp.nonPassCount > 3 || childGrp.nonPassCount < 1) continue;
+        const pairKey = `${g.root}:${r.simp}`;
+        if (appState.dismissedMergePairs.has(pairKey) || seen.has(pairKey)) continue;
+        seen.add(pairKey);
+        suggestions.push({
+          direction: "forward",
+          parentRoot: g.root,
+          childRoot: r.simp,
+          childCount: childGrp.nonPassCount
+        });
+      }
+
+      // 역방향: 현재 그룹 자체가 비-PASS 3자 이하이고, 현재 성부를 품은 상위(엄마) 그룹이 존재할 때
+      if (g.nonPassCount >= 1 && g.nonPassCount <= 3) {
+        for (const p of appState.groups) {
+          if (!p || !p.root || p.root === g.root) continue;
+          const containsMe = (p.rows || []).some(r => r.simp === g.root);
+          if (!containsMe) continue;
+          const pairKey = `${p.root}:${g.root}`;
+          if (appState.dismissedMergePairs.has(pairKey) || seen.has(pairKey)) continue;
+          seen.add(pairKey);
+          suggestions.push({
+            direction: "reverse",
+            parentRoot: p.root,
+            childRoot: g.root,
+            childCount: g.nonPassCount
+          });
+        }
+      }
+
+      return suggestions;
+    }
+
+    function buildMergeSuggestionsHtml(g) {
+      const list = getSmallGroupMergeSuggestions(g);
+      if (!list.length) return "";
+      return list.map(s => {
+        const pEsc = esc(s.parentRoot).replace(/'/g, "\\'");
+        const cEsc = esc(s.childRoot).replace(/'/g, "\\'");
+        const msg = s.direction === "forward"
+          ? `하위 <strong class="nv-zh-simp">[${esc(s.childRoot)}]</strong>(비-PASS ${s.childCount}자)을 이 그룹에 통합할까요?`
+          : `소규모(비-PASS ${s.childCount}자)입니다. 상위 <strong class="nv-zh-simp">[${esc(s.parentRoot)}]</strong>에 통합할까요?`;
+        return `
+          <div class="nv-merge-banner">
+            <span class="nv-merge-banner-text">${msg}</span>
+            <div class="nv-merge-banner-actions">
+              <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="executeMergeChildIntoParent(event, '${pEsc}', '${cEsc}')">통합</button>
+              <button type="button" class="nv-btn nv-btn-sm" onclick="dismissMergeSuggestion(event, '${pEsc}', '${cEsc}')">무시</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function dismissMergeSuggestion(evt, parentRoot, childRoot) {
+      if (evt) evt.stopPropagation();
+      const key = `${parentRoot}:${childRoot}`;
+      appState.dismissedMergePairs.add(key);
+      try {
+        localStorage.setItem("nv_dismissed_merge_pairs_v1", JSON.stringify(Array.from(appState.dismissedMergePairs)));
+      } catch (e) {}
+      renderCurrentPage(true);
+      showBanner(`[${parentRoot} · ${childRoot}] 통합 안내를 숨겼습니다.`);
+    }
+
+    function resetDismissedMergePairs() {
+      appState.dismissedMergePairs.clear();
+      try { localStorage.removeItem("nv_dismissed_merge_pairs_v1"); } catch (e) {}
+      renderCurrentPage(true);
+      showBanner("무시한 통합 안내를 초기화했습니다.");
+    }
+
+    function executeMergeChildIntoParent(evt, parentRoot, childRoot) {
+      if (evt) evt.stopPropagation();
+      if (!confirm(`[${childRoot}] 해성계를 상위 [${parentRoot}] 해성계로 통합할까요?
+2차 파생자에는 '↳ ${childRoot}' 표식이 붙고, 기존 학습 데이터·북마크는 모두 보존됩니다.`)) return;
+      setBusyState(true);
+      showBanner(`[${childRoot}] → [${parentRoot}] 통합 중…`);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          if (appState.sheetStack && appState.sheetStack.length) {
+            appState.sheetStack = appState.sheetStack.filter(f => f.root !== childRoot);
+            if (!appState.sheetStack.length || (appState.sheetStack.length === 1 && appState.sheetStack[0].type === "origin")) {
+              closeSeriesSheetImmediate();
+            }
+          }
+          renderCurrentPage(true);
+          showBanner(`[${childRoot}]을(를) [${parentRoot}] 해성계로 통합했습니다.`, { duration: 3200 });
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("통합 실패: " + (err && err.message || err));
+        })
+        .webAppMergeChildIntoParent(appState.secretKey, parentRoot, childRoot);
+    }
+
     function buildSeriesSectionHtml(g, hlSet) {
       const countTxt = g.passCount > 0 ? `${g.nonPassCount}·${g.passCount}` : `${g.nonPassCount}`;
       const isSplit = (g.splitCount || 1) > 1;
@@ -5846,6 +6091,7 @@
               ${fillAction}
             </div>
           </div>
+          ${buildMergeSuggestionsHtml(g)}
           <div>${buildCharacterRowsHtml(g, hlSet)}</div>
         </section>
       `;
@@ -6011,6 +6257,7 @@
                   </div>
                   ${tradText ? `<span class="nv-zh-trad">${q ? markText(tradText, q) : esc(tradText)}</span>` : ""}
                   <span class="nv-freq-badge nv-num ${r.isPass ? "is-pass" : (!isHighFreq ? "is-low" : "")}">${esc(freqText)}</span>
+                  ${r.secondaryParent ? `<span class="nv-sec-parent-chip nv-zh-simp" title="[${esc(r.secondaryParent)}]에서 통합된 2차 파생자">↳ ${esc(r.secondaryParent)}</span>` : ""}
                   ${radInlineHtml}
                 </div>
 
@@ -6018,7 +6265,7 @@
                   <div class="nv-row-pinyin nv-pinyin">${q ? markText(r.pinyin || "-", q) : esc(r.pinyin || "-")}</div>
                   ${r.hunum && r.hunum !== "-" ? `<div class="nv-row-hunum">${q ? markText(r.hunum, q) : esc(r.hunum)}</div>` : ""}
                   <div style="display:inline-flex;align-items:center;gap:2px;margin-top:3px;">
-                    ${hasSubSeries ? `<button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" onclick="openSeriesSheetByRoot(event, '${esc(r.simp).replace(/'/g, "\'")}')" title="[${esc(r.simp)}] 하위 해성계 열기" aria-label="하위 해성계 열기">↗</button>` : ""}
+                    ${hasSubSeries ? `<button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" onclick="openSeriesSheetByRoot(event, '${esc(r.simp).replace(/'/g, "\'")}', '${esc(g.root).replace(/'/g, "\'")}')" title="[${esc(r.simp)}] 하위 해성계 열기" aria-label="하위 해성계 열기">↗</button>` : ""}
                     <button type="button" class="nv-icon-btn nv-char-desktop-reanalyze" onclick="triggerCharacterSwipeReanalysis(event, this)" title="한자 재분석" aria-label="한자 재분석">${SVG_REFRESH}</button>
                     <button class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="ch_${r.rowNum}" onclick="toggleCharacterBookmark(event, ${r.rowNum})" title="한자 북마크" aria-label="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                   </div>
@@ -6163,9 +6410,10 @@
     }
 
     function getActiveSeriesSection() {
-      const scope = appState.sheetTargetChars ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
+      const inSheet = isSeriesSheetOpen();
+      const scope = inSheet ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
       if (!scope) return null;
-      return findDominantSection(scope, appState.sheetTargetChars ? "sheet" : "page").sec;
+      return findDominantSection(scope, inSheet ? "sheet" : "page").sec;
     }
 
     /* -------------------------------------------------------------------------
@@ -6210,7 +6458,7 @@
         if (bulkBtn) bulkBtn.classList.remove("is-visible");
       };
 
-      const inSheet = Boolean(appState.sheetTargetChars);
+      const inSheet = isSeriesSheetOpen();
       if (inSheet) return hide();
       const scope = document.getElementById("page-" + appState.activeTab);
       if (!scope) return hide();
@@ -6836,13 +7084,20 @@
       });
     }
 
-    /* Series Sheet */
+    /* Series Sheet (Breadcrumb Drill-Down + Liquid Glass) */
     function openSeriesSheet(targetChars, allChars) {
+      const list = Array.isArray(targetChars) ? targetChars.slice() : [];
+      const allList = Array.isArray(allChars) ? allChars.slice() : list.slice();
+      appState.sheetStack = [{
+        type: "chars",
+        label: list.join(" · "),
+        targetChars: list,
+        allChars: allList,
+        scrollTop: 0
+      }];
       appState.sheetTargetRoot = null;
-      appState.sheetTargetChars = targetChars;
-      appState.sheetAllChars = allChars || targetChars;
-      const title = document.getElementById("seriesSheetTitle");
-      if (title) title.textContent = `해성계 (${targetChars.join(" · ")})`;
+      appState.sheetTargetChars = list;
+      appState.sheetAllChars = allList;
       document.getElementById("seriesSheet")?.classList.add("is-open");
       renderSeriesSheet();
     }
@@ -6853,71 +7108,53 @@
       const body = document.getElementById("seriesSheetBody");
       cleanupStrokeBoxes(body);
       if (body) body.innerHTML = "";
+      const crumb = document.getElementById("seriesSheetBreadcrumb");
+      if (crumb) { crumb.innerHTML = ""; crumb.classList.remove("is-visible"); }
+      appState.sheetStack = [];
       appState.sheetTargetChars = null;
       appState.sheetTargetRoot = null;
       refreshSeriesStrip();
     }
 
-    function openSeriesSheetByRoot(evt, rootChar) {
+    function openSeriesSheetByRoot(evt, rootChar, fromRoot) {
       if (evt) evt.stopPropagation();
       const cleanRoot = String(rootChar || "").trim();
       const targetGroup = cleanRoot ? appState.groupMap[cleanRoot] : null;
       if (!targetGroup) return;
 
-      const searchEl = document.getElementById("allSearchInput");
-      const sheetBody = document.getElementById("seriesSheetBody");
-      const hasOpenSheet = Boolean(appState.sheetTargetChars && appState.sheetTargetChars.length);
-      appState.navHistory.push({
-        tab: appState.activeTab,
-        scrollY: getCurrentScrollY(),
-        allSearch: searchEl ? searchEl.value : "",
-        starredOnly: appState.starredOnly,
-        unanalyzedOnly: appState.unanalyzedOnly,
-        openRoots: Array.from(appState.openRoots),
-        reviewCurrentQRow: appState.reviewCurrentQRow,
-        reviewIndex: appState.reviewIndex,
-        reviewSelectedChar: appState.reviewSelectedChar,
-        reviewShowNotes: appState.reviewShowNotes,
-        sheetTargetChars: hasOpenSheet ? appState.sheetTargetChars.slice() : null,
-        sheetAllChars: (hasOpenSheet && Array.isArray(appState.sheetAllChars)) ? appState.sheetAllChars.slice() : null,
-        sheetScrollTop: (hasOpenSheet && sheetBody) ? sheetBody.scrollTop : 0
-      });
-      syncNavBackButton();
-
-      if (hasOpenSheet) {
-        closeSeriesSheetImmediate();
-      }
-
-      // 전체표 필터/검색이 걸려 있어 대상 성부가 가려지지 않도록 일시 해제
-      if (searchEl && searchEl.value) {
-        searchEl.value = "";
-        syncSearchClearButton();
-      }
-      if (appState.starredOnly) {
-        appState.starredOnly = false;
-        document.getElementById("scopeAllBtn")?.classList.add("is-active");
-        document.getElementById("scopeStarBtn")?.classList.remove("is-active");
-        const thumb = document.getElementById("allScopeThumb");
-        if (thumb) thumb.style.transform = "translateX(0)";
-      }
-      if (appState.unanalyzedOnly) {
-        appState.unanalyzedOnly = false;
-        document.getElementById("menuUnanalyzedToggle")?.classList.remove("is-checked");
-      }
-
-      appState.openRoots.add(targetGroup.groupKey);
-      appState.staleTabs.all = true;
-      switchTab("all", { keepHistory: true, skipScrollTop: true });
-
-      requestAnimationFrame(() => {
-        const el = findIndexItemByRoot(targetGroup.groupKey);
-        if (el) {
-          const hdrBottom = document.getElementById("appHeader")?.getBoundingClientRect().bottom || 44;
-          const delta = el.getBoundingClientRect().top - (hdrBottom + 12);
-          scrollByAmount(delta);
+      const body = document.getElementById("seriesSheetBody");
+      const alreadyOpen = isSeriesSheetOpen();
+      if (alreadyOpen && appState.sheetStack.length > 0) {
+        const top = appState.sheetStack[appState.sheetStack.length - 1];
+        if (body) top.scrollTop = body.scrollTop;
+        if (top.type === "root" && top.root === cleanRoot) return;
+        appState.sheetStack.push({ type: "root", root: cleanRoot, label: cleanRoot, scrollTop: 0 });
+      } else {
+        appState.sheetStack = [];
+        const cleanFrom = String(fromRoot || "").trim();
+        if (cleanFrom && cleanFrom !== cleanRoot) {
+          appState.sheetStack.push({ type: "origin", root: cleanFrom, label: cleanFrom, scrollTop: 0 });
         }
-        syncScrollChrome();
-      });
+        appState.sheetStack.push({ type: "root", root: cleanRoot, label: cleanRoot, scrollTop: 0 });
+      }
+
+      appState.sheetTargetRoot = cleanRoot;
+      appState.sheetTargetChars = null;
+      document.getElementById("seriesSheet")?.classList.remove("is-closing");
+      document.getElementById("seriesSheet")?.classList.add("is-open");
+      renderSeriesSheet(true);
+    }
+
+    function jumpSeriesSheetStack(idx) {
+      if (!appState.sheetStack || idx < 0 || idx >= appState.sheetStack.length) return;
+      const picked = appState.sheetStack[idx];
+      if (picked.type === "origin") {
+        closeSeriesSheet();
+        return;
+      }
+      if (idx === appState.sheetStack.length - 1) return;
+      appState.sheetStack = appState.sheetStack.slice(0, idx + 1);
+      renderSeriesSheet(false);
     }
 
     function goBackNavHistory() {
@@ -6983,21 +7220,62 @@
       }));
     }
 
-    function renderSeriesSheet() {
+    function renderSeriesSheet(resetScroll) {
       const body = document.getElementById("seriesSheetBody");
+      const title = document.getElementById("seriesSheetTitle");
+      const crumb = document.getElementById("seriesSheetBreadcrumb");
       cleanupStrokeBoxes(body);
       if (!body) return;
+
+      const top = appState.sheetStack && appState.sheetStack.length
+        ? appState.sheetStack[appState.sheetStack.length - 1]
+        : null;
+
+      if (top && top.type === "root") {
+        appState.sheetTargetRoot = top.root;
+        appState.sheetTargetChars = null;
+        if (title) title.textContent = `하위 해성계 · ${top.root}`;
+      } else if (top && top.type === "chars") {
+        appState.sheetTargetRoot = null;
+        appState.sheetTargetChars = top.targetChars;
+        appState.sheetAllChars = top.allChars;
+        if (title) title.textContent = `해성계 (${top.targetChars.join(" · ")})`;
+      }
+
+      if (crumb) {
+        if (appState.sheetStack && appState.sheetStack.length >= 2) {
+          crumb.innerHTML = appState.sheetStack.map((item, idx) => {
+            const isLast = idx === appState.sheetStack.length - 1;
+            const sep = idx > 0 ? `<span class="nv-crumb-sep">›</span>` : "";
+            return `${sep}<button type="button" class="nv-crumb-btn nv-zh-simp ${isLast ? "is-current" : ""}" onclick="jumpSeriesSheetStack(${idx})">${esc(item.label || item.root || "")}</button>`;
+          }).join("");
+          crumb.classList.add("is-visible");
+          crumb.scrollLeft = crumb.scrollWidth;
+        } else {
+          crumb.innerHTML = "";
+          crumb.classList.remove("is-visible");
+        }
+      }
+
       if (appState.sheetTargetRoot) {
         const list = appState.groupsByRoot[appState.sheetTargetRoot] || (appState.groupMap[appState.sheetTargetRoot] ? [appState.groupMap[appState.sheetTargetRoot]] : []);
         const hlSet = new Set([appState.sheetTargetRoot]);
         body.innerHTML = list.length
           ? list.map(g => buildSeriesSectionHtml(g, hlSet)).join("")
           : `<div class="nv-grouped-list"><div class="nv-empty"><div class="nv-empty-sub">일치하는 해성계가 없습니다.</div></div></div>`;
-      } else {
+      } else if (appState.sheetTargetChars) {
         body.innerHTML = buildSeriesSectionsHtml(appState.sheetTargetChars, appState.sheetAllChars);
+      } else {
+        body.innerHTML = "";
       }
+
       attachStrokeObserver(body);
       body.querySelectorAll(".nv-series-section").forEach(sec => syncSectionBulkLabel(sec));
+      if (resetScroll) {
+        body.scrollTop = 0;
+      } else if (top && typeof top.scrollTop === "number") {
+        requestAnimationFrame(() => { body.scrollTop = top.scrollTop; });
+      }
       refreshSeriesStrip();
     }
 
@@ -7006,6 +7284,9 @@
         const body = document.getElementById("seriesSheetBody");
         cleanupStrokeBoxes(body);
         if (body) body.innerHTML = "";
+        const crumb = document.getElementById("seriesSheetBreadcrumb");
+        if (crumb) { crumb.innerHTML = ""; crumb.classList.remove("is-visible"); }
+        appState.sheetStack = [];
         appState.sheetTargetChars = null;
         appState.sheetTargetRoot = null;
         refreshSeriesStrip();
@@ -7233,6 +7514,7 @@
               ${fillBtn}
             </div>
           </div>
+          ${buildMergeSuggestionsHtml(g)}
           ${buildCharacterRowsHtml(g, null, rawQ)}
         </div>
       `;
