@@ -1308,6 +1308,7 @@
       font-weight: 700;
       white-space: nowrap;
       line-height: 1.25;
+      cursor: pointer;
     }
     .nv-merge-banner {
       display: flex;
@@ -1319,6 +1320,11 @@
       border-bottom: 0.5px solid var(--nv-accent-border);
       font-size: 12.5px;
       line-height: 1.4;
+    }
+    .nv-merge-banner.is-inline-row {
+      padding: 8px var(--nv-sp-4) 8px 24px;
+      border-left: 2.5px solid var(--nv-accent);
+      border-bottom: 0.5px solid var(--nv-separator);
     }
     .nv-merge-banner-text {
       flex: 1;
@@ -1395,6 +1401,14 @@
     body.dark #seriesSheet .nv-char-row,
     body.dark #seriesSheet .nv-char-swipe-track {
       background: rgba(34, 34, 36, 0.72);
+    }
+    #seriesSheet .nv-char-row.is-target,
+    #seriesSheet .nv-char-row.is-target > .nv-char-swipe-track {
+      background: color-mix(in srgb, var(--nv-accent) 18%, rgba(255, 255, 255, 0.78));
+    }
+    body.dark #seriesSheet .nv-char-row.is-target,
+    body.dark #seriesSheet .nv-char-row.is-target > .nv-char-swipe-track {
+      background: color-mix(in srgb, var(--nv-accent) 22%, rgba(34, 34, 36, 0.80));
     }
 
     .nv-stroke-box {
@@ -3188,10 +3202,6 @@
       <header id="appHeader" class="nv-header">
         <div class="nv-header-inner">
           <div class="nv-header-left">
-            <button id="headerBackBtn" type="button" class="nv-btn-plain" style="display:none;padding:0 6px;margin-left:-4px;height:28px;gap:2px;" onclick="goBackNavHistory()" title="이전 위치로 돌아가기" aria-label="이전">
-              <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              <span>이전</span>
-            </button>
             <button class="nv-brand-btn" onclick="scrollCurrentPageTop()" title="맨 위로 이동">
               <span id="headerQueueCount" class="nv-queue-pill nv-num">0</span>
             </button>
@@ -3823,7 +3833,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -3951,6 +3961,15 @@
       }
     }
 
+    function readDismissedMergePairs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("nv_dismissed_merge_pairs_v1") || "[]");
+        return new Set(Array.isArray(raw) ? raw : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
     const appState = {
       secretKey: "",
       activeTab: localStorage.getItem("nv_active_tab") || "review",
@@ -3983,7 +4002,6 @@
       openRowDetailIds: new Set(),
       openWordRowIds: new Set(),
       openPreviewIds: new Set(),
-      openWordTokens: {},
       draftQRow: 0,
       draftSelectedChars: new Set(),
       recentManualToggle: {},
@@ -3992,10 +4010,8 @@
       sheetAllChars: null,
       sheetTargetRoot: null,
       sheetStack: [],
-      dismissedMergePairs: new Set(JSON.parse(localStorage.getItem("nv_dismissed_merge_pairs_v1") || "[]")),
-      navHistory: [],
+      dismissedMergePairs: readDismissedMergePairs(),
       choiceSelection: {},
-      forceRootSelection: {},
       choiceCallback: null,
       writers: new Map(),
       writerTimers: new Map(),
@@ -4622,11 +4638,6 @@
       document.getElementById("menuPassToggle")?.classList.toggle("is-checked", appState.showPass);
       document.getElementById("macPassToolBtn")?.classList.toggle("is-on", appState.showPass);
 
-      const allBtn = document.getElementById("allPassBtn");
-      if (allBtn) {
-        allBtn.textContent = appState.showPass ? "PASS 표시" : "PASS";
-        allBtn.classList.toggle("is-on", appState.showPass);
-      }
       const sheetBtn = document.getElementById("sheetPassBtn");
       if (sheetBtn) {
         sheetBtn.textContent = appState.showPass ? "PASS 포함" : "PASS 제외";
@@ -5194,6 +5205,17 @@
               document.getElementById("reanalysisSheet")?.classList.add("is-open");
             }
           });
+        } else if (r.type === "register" && r.result) {
+          const rr = r.result;
+          const parts = [];
+          if (Array.isArray(rr.createdRoots) && rr.createdRoots.length) {
+            parts.push(`생성 ${rr.createdRoots.join("·")}`);
+          }
+          if (Array.isArray(rr.skippedLineageRoots) && rr.skippedLineageRoots.length) {
+            parts.push(`생략 ${rr.skippedLineageRoots.join("·")}`);
+          }
+          const detail = parts.length ? ` (${parts.join(" / ")})` : "";
+          showBanner(`${r.label} 완료${detail}`, { duration: parts.length ? 4200 : 2600 });
         } else {
           showBanner(`${r.label} 완료`);
         }
@@ -5427,22 +5449,9 @@
       renderMacSidebarQueue();
     }
 
-    function syncNavBackButton() {
-      const hasHist = appState.navHistory.length > 0;
-      const btn = document.getElementById("headerBackBtn");
-      if (btn) btn.style.display = hasHist ? "inline-flex" : "none";
-      const brandBtn = document.querySelector("#appHeader .nv-brand-btn");
-      if (brandBtn) brandBtn.style.display = hasHist ? "none" : "";
-    }
-
     function switchTab(tab, opts) {
       if (!tab) return;
-      const keepHistory = Boolean(opts && opts.keepHistory);
       const skipScrollTop = Boolean(opts && opts.skipScrollTop);
-      if (!keepHistory && appState.navHistory.length > 0) {
-        appState.navHistory = [];
-        syncNavBackButton();
-      }
       stopSpeech();
       toggleQueuePopover(false);
       toggleOverflowMenu(false);
@@ -5866,13 +5875,6 @@
     /* =========================================================================
        Phonetic Series & Character Row Rendering
        ========================================================================= */
-    function formatRadicals(text) {
-      return esc(text).replace(/\[([^\]]+)\]/g, (_, rad) => {
-        const clean = rad.trim();
-        return `<span class="nv-radical-tag nv-zh-simp" onclick="showRadicalToast(event, '${clean.replace(/'/g, "")}')">[${clean}]</span>`;
-      });
-    }
-
     function showRadicalToast(evt, rad) {
       if (evt) evt.stopPropagation();
       const clean = String(rad || "").trim();
@@ -5906,34 +5908,6 @@
       });
     }
 
-    function parseWordEntries(rawWords, rawWordsPinyin) {
-      const wordList = String(rawWords || "")
-        .split(/[·,，/／\s]+/)
-        .map(w => w.trim())
-        .filter(Boolean);
-      const glossSegments = String(rawWordsPinyin || "")
-        .split(/[·;；\n]+/)
-        .map(s => s.trim())
-        .filter(Boolean);
-
-      return wordList.map((zh, idx) => {
-        let matched = glossSegments.find(seg => seg.startsWith(zh)) || glossSegments[idx] || "";
-        let py = "";
-        let ko = "";
-        if (matched) {
-          const rest = matched.replace(zh, "").trim();
-          const paren = rest.match(/\(([^)]+)\)\s*(.*)/);
-          if (paren) {
-            py = paren[1].trim();
-            ko = (paren[2] || "").replace(/^[:\-–]\s*/, "").trim();
-          } else {
-            ko = rest.replace(/^[:\-–]\s*/, "").trim();
-          }
-        }
-        return { zh, py, ko };
-      });
-    }
-
     function buildSeriesSectionsHtml(targetChars, allHighlightChars) {
       const seen = new Set();
       const matched = [];
@@ -5963,57 +5937,61 @@
       return matched.map(g => buildSeriesSectionHtml(g, hlSet)).join("");
     }
 
-    function getSmallGroupMergeSuggestions(g) {
+    function getRootTotalNonPassCount(rootChar) {
+      const chunks = appState.groupsByRoot[rootChar] || (appState.groupMap[rootChar] ? [appState.groupMap[rootChar]] : []);
+      if (!chunks.length) return 0;
+      const seen = new Set();
+      for (const grp of chunks) {
+        for (const r of (grp.rows || [])) {
+          if (!r.isPass && r.simp) seen.add(r.simp);
+        }
+      }
+      return seen.size;
+    }
+
+    function getReverseMergeSuggestions(g) {
       if (!g || !g.root) return [];
+      const totalNonPass = getRootTotalNonPassCount(g.root);
+      if (totalNonPass < 1 || totalNonPass > 3) return [];
       const suggestions = [];
       const seen = new Set();
-
-      // 정방향: 현재 그룹 안에 비-PASS 3자 이하(본인 포함)인 독립 하위 그룹이 존재할 때
-      for (const r of (g.rows || [])) {
-        if (!r.simp || r.simp === g.root) continue;
-        const childGrp = appState.groupMap[r.simp];
-        if (!childGrp || childGrp.nonPassCount > 3 || childGrp.nonPassCount < 1) continue;
-        const pairKey = `${g.root}:${r.simp}`;
+      for (const p of appState.groups) {
+        if (!p || !p.root || p.root === g.root) continue;
+        // 2차 통합으로 우연히 들어온 행은 상위 엄마 그룹 후보에서 제외
+        const containsAsPrimary = (p.rows || []).some(r => r.simp === g.root && !r.secondaryParent);
+        if (!containsAsPrimary) continue;
+        const pairKey = `${p.root}:${g.root}`;
         if (appState.dismissedMergePairs.has(pairKey) || seen.has(pairKey)) continue;
         seen.add(pairKey);
         suggestions.push({
-          direction: "forward",
-          parentRoot: g.root,
-          childRoot: r.simp,
-          childCount: childGrp.nonPassCount
+          parentRoot: p.root,
+          childRoot: g.root,
+          childCount: totalNonPass
         });
       }
-
-      // 역방향: 현재 그룹 자체가 비-PASS 3자 이하이고, 현재 성부를 품은 상위(엄마) 그룹이 존재할 때
-      if (g.nonPassCount >= 1 && g.nonPassCount <= 3) {
-        for (const p of appState.groups) {
-          if (!p || !p.root || p.root === g.root) continue;
-          const containsMe = (p.rows || []).some(r => r.simp === g.root);
-          if (!containsMe) continue;
-          const pairKey = `${p.root}:${g.root}`;
-          if (appState.dismissedMergePairs.has(pairKey) || seen.has(pairKey)) continue;
-          seen.add(pairKey);
-          suggestions.push({
-            direction: "reverse",
-            parentRoot: p.root,
-            childRoot: g.root,
-            childCount: g.nonPassCount
-          });
-        }
-      }
-
       return suggestions;
     }
 
+    function getForwardMergeSuggestionForRow(g, r) {
+      if (!g || !g.root || !r || !r.simp || r.simp === g.root || r.secondaryParent) return null;
+      const totalNonPass = getRootTotalNonPassCount(r.simp);
+      if (totalNonPass < 1 || totalNonPass > 3) return null;
+      const pairKey = `${g.root}:${r.simp}`;
+      if (appState.dismissedMergePairs.has(pairKey)) return null;
+      return {
+        parentRoot: g.root,
+        childRoot: r.simp,
+        childCount: totalNonPass
+      };
+    }
+
     function buildMergeSuggestionsHtml(g) {
-      const list = getSmallGroupMergeSuggestions(g);
+      const list = getReverseMergeSuggestions(g);
       if (!list.length) return "";
       return list.map(s => {
         const pEsc = esc(s.parentRoot).replace(/'/g, "\\'");
         const cEsc = esc(s.childRoot).replace(/'/g, "\\'");
-        const msg = s.direction === "forward"
-          ? `하위 <strong class="nv-zh-simp">[${esc(s.childRoot)}]</strong>(비-PASS ${s.childCount}자)을 이 그룹에 통합할까요?`
-          : `소규모(비-PASS ${s.childCount}자)입니다. 상위 <strong class="nv-zh-simp">[${esc(s.parentRoot)}]</strong>에 통합할까요?`;
+        const msg = `소규모(비-PASS ${s.childCount}자)입니다. 상위 <strong class="nv-zh-simp">[${esc(s.parentRoot)}]</strong>에 통합할까요?`;
         return `
           <div class="nv-merge-banner">
             <span class="nv-merge-banner-text">${msg}</span>
@@ -6024,6 +6002,48 @@
           </div>
         `;
       }).join("");
+    }
+
+    function buildInlineRowMergeBannerHtml(g, r) {
+      const s = getForwardMergeSuggestionForRow(g, r);
+      if (!s) return "";
+      const pEsc = esc(s.parentRoot).replace(/'/g, "\\'");
+      const cEsc = esc(s.childRoot).replace(/'/g, "\\'");
+      const msg = `↳ 하위 <strong class="nv-zh-simp">[${esc(s.childRoot)}]</strong>(비-PASS ${s.childCount}자)을 이 그룹에 통합할까요?`;
+      return `
+        <div class="nv-merge-banner is-inline-row">
+          <span class="nv-merge-banner-text">${msg}</span>
+          <div class="nv-merge-banner-actions">
+            <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="executeMergeChildIntoParent(event, '${pEsc}', '${cEsc}')">통합</button>
+            <button type="button" class="nv-btn nv-btn-sm" onclick="dismissMergeSuggestion(event, '${pEsc}', '${cEsc}')">무시</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function promptClearSecondaryParent(evt, sourceRoot, rowNum, secParent, ch) {
+      if (evt) evt.stopPropagation();
+      if (!confirm(`[${ch}]의 '↳ ${secParent}' 2차 파생 표식을 해제할까요?`)) return;
+      executeSetSecondaryParent(sourceRoot, rowNum, "");
+    }
+
+    function executeSetSecondaryParent(sourceRoot, rowNum, newVal) {
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          if (document.getElementById("reanalysisSheet")?.classList.contains("is-open")) {
+            closeReanalysisSheet();
+          }
+          renderCurrentPage(true);
+          showBanner(newVal ? `2차 파생 표식(↳ ${newVal})을 저장했습니다.` : `2차 파생 표식을 해제했습니다.`);
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("표식 변경 실패: " + (err && err.message || err));
+        })
+        .webAppSetSecondaryParent(appState.secretKey, sourceRoot, rowNum, newVal || "");
     }
 
     function dismissMergeSuggestion(evt, parentRoot, childRoot) {
@@ -6046,8 +6066,7 @@
 
     function executeMergeChildIntoParent(evt, parentRoot, childRoot) {
       if (evt) evt.stopPropagation();
-      if (!confirm(`[${childRoot}] 해성계를 상위 [${parentRoot}] 해성계로 통합할까요?
-2차 파생자에는 '↳ ${childRoot}' 표식이 붙고, 기존 학습 데이터·북마크는 모두 보존됩니다.`)) return;
+      if (!confirm(`[${childRoot}] 해성계를 상위 [${parentRoot}] 해성계로 통합할까요?\n실제 2차 파생자에는 '↳ ${childRoot}' 표식이 붙고, 기존 학습 데이터·북마크는 모두 보존됩니다.`)) return;
       setBusyState(true);
       showBanner(`[${childRoot}] → [${parentRoot}] 통합 중…`);
       google.script.run
@@ -6257,7 +6276,7 @@
                   </div>
                   ${tradText ? `<span class="nv-zh-trad">${q ? markText(tradText, q) : esc(tradText)}</span>` : ""}
                   <span class="nv-freq-badge nv-num ${r.isPass ? "is-pass" : (!isHighFreq ? "is-low" : "")}">${esc(freqText)}</span>
-                  ${r.secondaryParent ? `<span class="nv-sec-parent-chip nv-zh-simp" title="[${esc(r.secondaryParent)}]에서 통합된 2차 파생자">↳ ${esc(r.secondaryParent)}</span>` : ""}
+                  ${r.secondaryParent ? `<button type="button" class="nv-sec-parent-chip nv-zh-simp" onclick="promptClearSecondaryParent(event, '${esc(g.root).replace(/'/g, "\\'")}', ${r.rowNum}, '${esc(r.secondaryParent).replace(/'/g, "\\'")}', '${esc(r.simp).replace(/'/g, "\\'")}')" title="[${esc(r.secondaryParent)}]에서 통합된 2차 파생자 · 탭하여 해제">↳ ${esc(r.secondaryParent)}</button>` : ""}
                   ${radInlineHtml}
                 </div>
 
@@ -6265,14 +6284,14 @@
                   <div class="nv-row-pinyin nv-pinyin">${q ? markText(r.pinyin || "-", q) : esc(r.pinyin || "-")}</div>
                   ${r.hunum && r.hunum !== "-" ? `<div class="nv-row-hunum">${q ? markText(r.hunum, q) : esc(r.hunum)}</div>` : ""}
                   <div style="display:inline-flex;align-items:center;gap:2px;margin-top:3px;">
-                    ${hasSubSeries ? `<button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" onclick="openSeriesSheetByRoot(event, '${esc(r.simp).replace(/'/g, "\'")}', '${esc(g.root).replace(/'/g, "\'")}')" title="[${esc(r.simp)}] 하위 해성계 열기" aria-label="하위 해성계 열기">↗</button>` : ""}
+                    ${hasSubSeries ? `<button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" onclick="openSeriesSheetByRoot(event, '${esc(r.simp).replace(/'/g, "\\'")}', '${esc(g.root).replace(/'/g, "\\'")}')" title="[${esc(r.simp)}] 하위 해성계 열기" aria-label="하위 해성계 열기">↗</button>` : ""}
                     <button type="button" class="nv-icon-btn nv-char-desktop-reanalyze" onclick="triggerCharacterSwipeReanalysis(event, this)" title="한자 재분석" aria-label="한자 재분석">${SVG_REFRESH}</button>
                     <button class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="ch_${r.rowNum}" onclick="toggleCharacterBookmark(event, ${r.rowNum})" title="한자 북마크" aria-label="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                   </div>
                 </div>
               </div>
 
-              <div class="nv-disclosure ${isDetailOpen ? "is-open" : ""}" id="charDetail_${rowId}">
+              <div class="nv-disclosure ${isDetailOpen ? "is-open" : ""}">
                 <div class="nv-disclosure-inner">
                   <div class="nv-char-detail-wrap">
                     <div class="nv-char-core-gloss">${glossHtml}</div>
@@ -6281,19 +6300,19 @@
                       <div class="nv-words-panel">
                         ${hasWords ? `
                           <div class="nv-words-header">
-                            <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" id="wordsBtn_${rowId}" onclick="toggleAllWordsMeaning(event, '${rowId}')">${wordsTextHtml}</button>
+                            <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" onclick="toggleAllWordsMeaning(event, '${rowId}', this)">${wordsTextHtml}</button>
                             <div class="nv-words-tools">
                               <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" data-speech="${esc(r.words)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
                               <button class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="wd_${r.rowNum}" onclick="toggleWordBookmark(event, ${r.rowNum})" title="단어 즐겨찾기">${wordBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                             </div>
                           </div>
-                          <div class="nv-word-reveal ${isWordsOpen ? "is-open" : ""}" id="wordReveal_${rowId}">
+                          <div class="nv-word-reveal ${isWordsOpen ? "is-open" : ""}">
                             <div class="nv-word-reveal-ko" style="color:var(--nv-label-secondary);">${wordsRevealHtml}</div>
                           </div>
                         ` : ""}
 
                         ${hasSent ? `
-                          <div class="nv-example-preview-row ${isPreviewExpanded ? "is-expanded" : ""}" id="exPrev_${rowId}" onclick="toggleCharExamplePreview(event, '${rowId}')">
+                          <div class="nv-example-preview-row ${isPreviewExpanded ? "is-expanded" : ""}" onclick="toggleCharExamplePreview(event, '${rowId}', this)">
                             <div class="nv-example-preview-text">${q ? markText(r.sentence, q) : esc(r.sentence)}</div>
                             <button class="nv-audio-btn" style="width:24px;height:24px;" title="예문 발음 듣기" data-speech="${esc(r.sentence)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
                           </div>
@@ -6305,20 +6324,21 @@
               </div>
             </div>
           </div>
+          ${buildInlineRowMergeBannerHtml(g, r)}
         `;
       }).join("");
     }
 
-    function resetCharRowSubStates(rowId) {
+    function resetCharRowSubStates(rowId, rowEl) {
       if (!rowId) return;
       appState.openWordRowIds.delete(rowId);
       appState.openPreviewIds.delete(rowId);
-      const wBtn = document.getElementById("wordsBtn_" + rowId);
-      const wRev = document.getElementById("wordReveal_" + rowId);
-      const exPrev = document.getElementById("exPrev_" + rowId);
-      if (wBtn) wBtn.classList.remove("is-open");
-      if (wRev) wRev.classList.remove("is-open");
-      if (exPrev) exPrev.classList.remove("is-expanded");
+      const rows = rowEl ? [rowEl] : Array.from(document.querySelectorAll(`.nv-char-row[data-rowid="${rowId}"]`));
+      rows.forEach(r => {
+        r.querySelector(".nv-words-trigger")?.classList.remove("is-open");
+        r.querySelector(".nv-word-reveal")?.classList.remove("is-open");
+        r.querySelector(".nv-example-preview-row")?.classList.remove("is-expanded");
+      });
     }
 
     function toggleCharDetail(rowId, el) {
@@ -6328,47 +6348,59 @@
         closeCharSwipeRow(openRow);
         return;
       }
-      const disc = document.getElementById("charDetail_" + rowId);
-      if (!disc) return;
-      if (appState.openRowDetailIds.has(rowId)) {
-        appState.openRowDetailIds.delete(rowId);
-        disc.classList.remove("is-open");
-        resetCharRowSubStates(rowId);
-      } else {
+      const clickedRow = el ? el.closest(".nv-char-row") : null;
+      const matchingRows = Array.from(document.querySelectorAll(`.nv-char-row[data-rowid="${rowId}"]`));
+      if (clickedRow && !matchingRows.includes(clickedRow)) matchingRows.unshift(clickedRow);
+      if (!matchingRows.length) return;
+      const refDisc = (clickedRow || matchingRows[0]).querySelector(".nv-disclosure");
+      if (!refDisc) return;
+      const nextOpen = !refDisc.classList.contains("is-open");
+      if (nextOpen) {
         appState.openRowDetailIds.add(rowId);
-        disc.classList.add("is-open");
+        matchingRows.forEach(r => r.querySelector(".nv-disclosure")?.classList.add("is-open"));
+      } else {
+        appState.openRowDetailIds.delete(rowId);
+        matchingRows.forEach(r => {
+          r.querySelector(".nv-disclosure")?.classList.remove("is-open");
+          resetCharRowSubStates(rowId, r);
+        });
       }
       syncSectionBulkLabel(el ? el.closest(".nv-series-section") : null);
       requestAnimationFrame(() => refreshSeriesStrip());
     }
 
-    function toggleAllWordsMeaning(evt, rowId) {
+    function toggleAllWordsMeaning(evt, rowId, el) {
       if (evt) evt.stopPropagation();
-      const btn = document.getElementById("wordsBtn_" + rowId);
-      const rev = document.getElementById("wordReveal_" + rowId);
-      if (!btn || !rev) return;
-      if (appState.openWordRowIds.has(rowId)) {
-        appState.openWordRowIds.delete(rowId);
-        btn.classList.remove("is-open");
-        rev.classList.remove("is-open");
-      } else {
-        appState.openWordRowIds.add(rowId);
-        btn.classList.add("is-open");
-        rev.classList.add("is-open");
-      }
+      const clickedRow = el ? el.closest(".nv-char-row") : null;
+      const matchingRows = Array.from(document.querySelectorAll(`.nv-char-row[data-rowid="${rowId}"]`));
+      if (clickedRow && !matchingRows.includes(clickedRow)) matchingRows.unshift(clickedRow);
+      if (!matchingRows.length) return;
+      const refBtn = (clickedRow || matchingRows[0]).querySelector(".nv-words-trigger");
+      const refRev = (clickedRow || matchingRows[0]).querySelector(".nv-word-reveal");
+      if (!refBtn || !refRev) return;
+      const nextOpen = !refRev.classList.contains("is-open");
+      if (nextOpen) appState.openWordRowIds.add(rowId);
+      else appState.openWordRowIds.delete(rowId);
+      matchingRows.forEach(r => {
+        r.querySelector(".nv-words-trigger")?.classList.toggle("is-open", nextOpen);
+        r.querySelector(".nv-word-reveal")?.classList.toggle("is-open", nextOpen);
+      });
     }
 
-    function toggleCharExamplePreview(evt, rowId) {
+    function toggleCharExamplePreview(evt, rowId, el) {
       if (evt) evt.stopPropagation();
-      const prevEl = document.getElementById("exPrev_" + rowId);
-      if (!prevEl) return;
-      if (appState.openPreviewIds.has(rowId)) {
-        appState.openPreviewIds.delete(rowId);
-        prevEl.classList.remove("is-expanded");
-      } else {
-        appState.openPreviewIds.add(rowId);
-        prevEl.classList.add("is-expanded");
-      }
+      const clickedRow = el ? el.closest(".nv-char-row") : null;
+      const matchingRows = Array.from(document.querySelectorAll(`.nv-char-row[data-rowid="${rowId}"]`));
+      if (clickedRow && !matchingRows.includes(clickedRow)) matchingRows.unshift(clickedRow);
+      if (!matchingRows.length) return;
+      const refPrev = (clickedRow || matchingRows[0]).querySelector(".nv-example-preview-row");
+      if (!refPrev) return;
+      const nextExpanded = !refPrev.classList.contains("is-expanded");
+      if (nextExpanded) appState.openPreviewIds.add(rowId);
+      else appState.openPreviewIds.delete(rowId);
+      matchingRows.forEach(r => {
+        r.querySelector(".nv-example-preview-row")?.classList.toggle("is-expanded", nextExpanded);
+      });
     }
 
     function syncSectionBulkLabel(secEl) {
@@ -6396,7 +6428,7 @@
         } else {
           if (rowId) {
             appState.openRowDetailIds.delete(rowId);
-            resetCharRowSubStates(rowId);
+            resetCharRowSubStates(rowId, r);
           }
           if (disc) disc.classList.remove("is-open");
         }
@@ -6458,27 +6490,22 @@
         if (bulkBtn) bulkBtn.classList.remove("is-visible");
       };
 
-      const inSheet = isSeriesSheetOpen();
-      if (inSheet) return hide();
+      if (isSeriesSheetOpen()) return hide();
       const scope = document.getElementById("page-" + appState.activeTab);
       if (!scope) return hide();
 
       // 배너가 붙을 기준선과 가로 범위
-      let topAnchor, boxLeft, boxWidth;
-      if (inSheet) {
-        const r = scope.getBoundingClientRect();
-        topAnchor = r.top; boxLeft = r.left; boxWidth = r.width;
-      } else {
-        const hr = document.getElementById("appHeader").getBoundingClientRect();
-        topAnchor = hr.bottom; boxLeft = hr.left; boxWidth = hr.width;
+      const hr = document.getElementById("appHeader").getBoundingClientRect();
+      const topAnchor = hr.bottom;
+      const boxLeft = hr.left;
+      const boxWidth = hr.width;
 
-        // 큰 제목(복습/입력/전체표)이 아직 보이면 배너를 숨겨 제목을 가리지 않음
-        const title = scope.querySelector(".nv-large-title");
-        if (title && title.getBoundingClientRect().bottom > topAnchor) return hide();
-      }
+      // 큰 제목(복습/입력/전체표)이 아직 보이면 배너를 숨겨 제목을 가리지 않음
+      const title = scope.querySelector(".nv-large-title");
+      if (title && title.getBoundingClientRect().bottom > topAnchor) return hide();
 
       // 화면에서 가장 많은 면적을 차지하는 해성계 그룹 선택
-      const found = findDominantSection(scope, inSheet ? "sheet" : "page");
+      const found = findDominantSection(scope, "page");
       const best = found.sec;
       if (!best) return hide();
 
@@ -6488,13 +6515,13 @@
       if (!g) return hide();
       const stripKey = g.groupKey || root;
 
-      // 항상 헤더(또는 시트 본문) 바로 아래, 같은 가로 폭에 고정 → 중앙에 뜨지 않음
+      // 항상 헤더 바로 아래, 같은 가로 폭에 고정 → 중앙에 뜨지 않음
       const sp = (k, v) => strip.style.setProperty(k, v, "important");
       sp("top", Math.round(topAnchor) + "px");
       sp("left", Math.round(boxLeft) + "px");
       sp("width", Math.round(boxWidth) + "px");
       sp("right", "auto");
-      sp("z-index", inSheet ? "400" : "115"); // 시트(300) 뒤에 숨지 않게
+      sp("z-index", "115");
 
       if (strip.getAttribute("data-root") !== stripKey) {
         strip.setAttribute("data-root", stripKey);
@@ -6573,17 +6600,13 @@
         .webAppMergeSplitGroup(appState.secretKey, rootChar);
     }
 
-    /* Ambiguous Series & Root Selection Sheet */
-    function resolveSeriesChoices(chars, cb, options) {
+    /* Ambiguous Series Selection Sheet (2개 이상 해성계에 중복 등록된 한자일 때만 표시) */
+    function resolveSeriesChoices(chars, cb) {
       const ambiguous = chars.filter(ch => (appState.charMatches[ch] || []).length >= 2);
       if (!ambiguous.length) {
         cb({}, {});
         return;
       }
-      const allowNewGroup = false;
-      const unreg = [];
-      const singleExisting = [];
-      const needCandidates = [];
 
       const buildExistingOptHtml = (ch, m, isSelected) => {
         const g = (m.groupKey && appState.groupByKey[m.groupKey]) || appState.groupMap[m.root];
@@ -6610,124 +6633,37 @@
         `;
       };
 
-      const buildForceRootOptsHtml = (ch, parts, existingRoots) => {
-        const opts = [];
-        if (!existingRoots.has(ch)) {
-          const existsGrp = Boolean(appState.groupMap[ch]);
-          opts.push(`
-            <button class="nv-choice-opt" data-forceroot="${esc(ch)}" onclick="pickForceRootChoice('${esc(ch)}', '${esc(ch)}', this)">
-              <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(ch)}</span>
-              <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">
-                <span>[${esc(ch)}] 자체를 대표한자로 ${existsGrp ? "합류" : "새 그룹 만들기"}</span>
-                ${existsGrp ? ` <span class="nv-match-tag">기존 그룹</span>` : ""}
-              </div>
-            </button>
-          `);
-        }
-        (parts || []).forEach(p => {
-          if (!p || existingRoots.has(p)) return;
-          const existsGrp = Boolean(appState.groupMap[p]);
-          opts.push(`
-            <button class="nv-choice-opt" data-forceroot="${esc(p)}" onclick="pickForceRootChoice('${esc(ch)}', '${esc(p)}', this)">
-              <span class="nv-zh-simp" style="font-size:22px;font-weight:700;width:30px;text-align:center;flex-shrink:0;">${esc(p)}</span>
-              <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">
-                <span>상위 부품 [${esc(p)}] 그룹으로 등록</span>
-                ${existsGrp ? ` <span class="nv-match-tag">기존 그룹</span>` : ""}
-              </div>
-            </button>
-          `);
-        });
-        return opts.join("");
-      };
+      appState.choiceSelection = {};
+      appState.choiceCallback = cb;
 
-      const renderSheet = (candMap) => {
-        appState.choiceSelection = {};
-        appState.forceRootSelection = {};
-        appState.choiceCallback = cb;
+      const body = document.getElementById("seriesChoiceBody");
+      const blocks = ambiguous.map(ch => {
+        const list = appState.charMatches[ch];
+        appState.choiceSelection[ch] = [list[0].rowNum];
+        return `
+          <div class="nv-choice-group">
+            <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 한자가 ${list.length}개 해성계에 있습니다</div>
+            ${list.map((m, idx) => buildExistingOptHtml(ch, m, idx === 0)).join("")}
+          </div>
+        `;
+      });
 
-        const body = document.getElementById("seriesChoiceBody");
-        const blocks = [];
-
-        ambiguous.forEach(ch => {
-          const list = appState.charMatches[ch];
-          appState.choiceSelection[ch] = [list[0].rowNum];
-          const existingRoots = new Set(list.map(m => m.root));
-          const extraNew = allowNewGroup ? buildForceRootOptsHtml(ch, candMap[ch], existingRoots) : "";
-          blocks.push(`
-            <div class="nv-choice-group">
-              <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 한자가 ${list.length}개 해성계에 있습니다</div>
-              ${list.map((m, idx) => buildExistingOptHtml(ch, m, idx === 0)).join("")}
-              ${extraNew}
-            </div>
-          `);
-        });
-
-        singleExisting.forEach(ch => {
-          const m = appState.charMatches[ch][0];
-          appState.choiceSelection[ch] = [m.rowNum];
-          const existingRoots = new Set([m.root]);
-          blocks.push(`
-            <div class="nv-choice-group">
-              <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 기존 그룹 연결 또는 새 해성계 추가</div>
-              ${buildExistingOptHtml(ch, m, true)}
-              ${buildForceRootOptsHtml(ch, candMap[ch], existingRoots)}
-            </div>
-          `);
-        });
-
-        unreg.forEach(ch => {
-          const existingRoots = new Set();
-          blocks.push(`
-            <div class="nv-choice-group">
-              <div style="font-size:15px;font-weight:600;" class="nv-zh-simp">[${esc(ch)}] 대표한자(성부) 선택</div>
-              <button class="nv-choice-opt is-selected" data-forceroot="" onclick="pickForceRootChoice('${esc(ch)}', '', this)">
-                <span style="font-size:14px;font-weight:700;width:30px;text-align:center;flex-shrink:0;color:var(--nv-accent);">AI</span>
-                <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">AI 자동 분류 (기본)</div>
-              </button>
-              ${buildForceRootOptsHtml(ch, candMap[ch], existingRoots)}
-            </div>
-          `);
-        });
-
-        body.innerHTML = blocks.join("");
-        document.getElementById("seriesChoiceSheet")?.classList.add("is-open");
-      };
-
-      if (needCandidates.length && appState.secretKey) {
-        setBusyState(true);
-        google.script.run
-          .withSuccessHandler(res => {
-            setBusyState(false);
-            renderSheet((res && res.candidates) || {});
-          })
-          .withFailureHandler(() => {
-            setBusyState(false);
-            renderSheet({});
-          })
-          .webAppGetRootCandidates(appState.secretKey, needCandidates);
-      } else {
-        renderSheet({});
-      }
+      body.innerHTML = blocks.join("");
+      document.getElementById("seriesChoiceSheet")?.classList.add("is-open");
     }
 
     function ensureChoiceList(ch) {
       if (!Array.isArray(appState.choiceSelection[ch])) {
         appState.choiceSelection[ch] = appState.choiceSelection[ch] ? [appState.choiceSelection[ch]] : [];
       }
-      if (!Array.isArray(appState.forceRootSelection[ch])) {
-        appState.forceRootSelection[ch] = appState.forceRootSelection[ch] ? [appState.forceRootSelection[ch]] : [];
-      }
     }
 
     function syncChoiceGroupUi(grp, ch) {
       if (!grp) return;
       const rowSet = new Set(appState.choiceSelection[ch] || []);
-      const rootSet = new Set(appState.forceRootSelection[ch] || []);
       grp.querySelectorAll(".nv-choice-opt").forEach(o => {
         const rNum = Number(o.getAttribute("data-rownum") || 0);
-        const fRoot = o.getAttribute("data-forceroot") || "";
-        const isSel = rNum ? rowSet.has(rNum) : (fRoot ? rootSet.has(fRoot) : (!rowSet.size && !rootSet.size));
-        o.classList.toggle("is-selected", isSel);
+        o.classList.toggle("is-selected", rNum ? rowSet.has(rNum) : false);
       });
     }
 
@@ -6736,26 +6672,9 @@
       const list = appState.choiceSelection[ch];
       const idx = list.indexOf(rowNum);
       if (idx >= 0) {
-        if (list.length + (appState.forceRootSelection[ch] || []).length > 1) list.splice(idx, 1);
+        if (list.length > 1) list.splice(idx, 1);
       } else {
         list.push(rowNum);
-      }
-      syncChoiceGroupUi(btnEl ? btnEl.closest(".nv-choice-group") : null, ch);
-    }
-
-    function pickForceRootChoice(ch, forceRoot, btnEl) {
-      ensureChoiceList(ch);
-      const list = appState.forceRootSelection[ch];
-      if (!forceRoot) {
-        appState.choiceSelection[ch] = [];
-        appState.forceRootSelection[ch] = [];
-      } else {
-        const idx = list.indexOf(forceRoot);
-        if (idx >= 0) {
-          if (list.length + (appState.choiceSelection[ch] || []).length > 1) list.splice(idx, 1);
-        } else {
-          list.push(forceRoot);
-        }
       }
       syncChoiceGroupUi(btnEl ? btnEl.closest(".nv-choice-group") : null, ch);
     }
@@ -6763,20 +6682,14 @@
     function finishSeriesChoice(confirmed) {
       const cb = appState.choiceCallback;
       const map = {};
-      const forceMap = {};
       Object.keys(appState.choiceSelection).forEach(ch => {
         const v = appState.choiceSelection[ch];
         map[ch] = Array.isArray(v) ? v.slice() : (v ? [v] : []);
       });
-      Object.keys(appState.forceRootSelection).forEach(ch => {
-        const v = appState.forceRootSelection[ch];
-        forceMap[ch] = Array.isArray(v) ? v.slice() : (v ? [v] : []);
-      });
       appState.choiceCallback = null;
       appState.choiceSelection = {};
-      appState.forceRootSelection = {};
       closeSheetById("seriesChoiceSheet", () => {
-        if (confirmed && cb) cb(map, forceMap);
+        if (confirmed && cb) cb(map, {});
       });
     }
 
@@ -6913,7 +6826,7 @@
           appState.draftQRow = 0;
           appState.draftSelectedChars.clear();
           renderDraftTiles();
-        }, { allowNewGroup: true });
+        });
         return;
       }
       const shortEx = text.length > 12 ? text.slice(0, 12) + "…" : text;
@@ -7155,69 +7068,6 @@
       if (idx === appState.sheetStack.length - 1) return;
       appState.sheetStack = appState.sheetStack.slice(0, idx + 1);
       renderSeriesSheet(false);
-    }
-
-    function goBackNavHistory() {
-      if (!appState.navHistory.length) return;
-      const prev = appState.navHistory.pop();
-      syncNavBackButton();
-
-      // 이전 전체표 필터/검색 및 열린 해성계 상태 복원
-      const searchEl = document.getElementById("allSearchInput");
-      if (searchEl && typeof prev.allSearch === "string" && searchEl.value !== prev.allSearch) {
-        searchEl.value = prev.allSearch;
-        syncSearchClearButton();
-      }
-      if (typeof prev.starredOnly === "boolean" && appState.starredOnly !== prev.starredOnly) {
-        appState.starredOnly = prev.starredOnly;
-        document.getElementById("scopeAllBtn")?.classList.toggle("is-active", !prev.starredOnly);
-        document.getElementById("scopeStarBtn")?.classList.toggle("is-active", prev.starredOnly);
-        const thumb = document.getElementById("allScopeThumb");
-        if (thumb) thumb.style.transform = prev.starredOnly ? "translateX(100%)" : "translateX(0)";
-      }
-      if (typeof prev.unanalyzedOnly === "boolean" && appState.unanalyzedOnly !== prev.unanalyzedOnly) {
-        appState.unanalyzedOnly = prev.unanalyzedOnly;
-        document.getElementById("menuUnanalyzedToggle")?.classList.toggle("is-checked", prev.unanalyzedOnly);
-      }
-      if (Array.isArray(prev.openRoots)) {
-        appState.openRoots = new Set(prev.openRoots);
-      }
-      appState.staleTabs.all = true;
-
-      const targetTab = prev.tab || "review";
-      if (targetTab === "review") {
-        const ordered = getOrderedQueue();
-        if (prev.reviewCurrentQRow) {
-          const foundIdx = ordered.findIndex(it => it.qRow === prev.reviewCurrentQRow);
-          if (foundIdx !== -1) appState.reviewIndex = foundIdx;
-          else if (typeof prev.reviewIndex === "number") appState.reviewIndex = prev.reviewIndex;
-          appState.reviewCurrentQRow = prev.reviewCurrentQRow;
-        } else if (typeof prev.reviewIndex === "number") {
-          appState.reviewIndex = prev.reviewIndex;
-        }
-        if (typeof prev.reviewSelectedChar === "string") appState.reviewSelectedChar = prev.reviewSelectedChar;
-        if (typeof prev.reviewShowNotes === "boolean") appState.reviewShowNotes = prev.reviewShowNotes;
-        appState.staleTabs.review = true;
-      }
-
-      switchTab(targetTab, { keepHistory: true, skipScrollTop: true });
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const y = Math.max(0, Number(prev.scrollY) || 0);
-        if (isMobileScrollMode()) {
-          window.scrollTo({ top: y, behavior: "auto" });
-        } else {
-          const ws = document.getElementById("workspaceScroll");
-          if (ws) ws.scrollTop = y;
-        }
-        if (Array.isArray(prev.sheetTargetChars) && prev.sheetTargetChars.length) {
-          openSeriesSheet(prev.sheetTargetChars, prev.sheetAllChars || prev.sheetTargetChars);
-          requestAnimationFrame(() => {
-            const sb = document.getElementById("seriesSheetBody");
-            if (sb) sb.scrollTop = Math.max(0, Number(prev.sheetScrollTop) || 0);
-          });
-        }
-        syncScrollChrome();
-      }));
     }
 
     function renderSeriesSheet(resetScroll) {
@@ -8111,6 +7961,7 @@
               <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="height:36px;padding:0 14px;flex-shrink:0;" onclick="triggerManualCharacterMove('${escRoot}',${target.rowNum},'${escChar}')">이동</button>
             </div>
             <input id="reanalysisManualNewRoot" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:100%;max-width:none;height:36px;margin-top:8px;font-size:15px;" placeholder="또는 새 성부 1글자 직접 입력 (예: 宛)" value="${directParent && !appState.groupMap[directParent] ? esc(directParent) : ""}" oninput="const s=document.getElementById('reanalysisManualRoot');if(this.value&&s)s.value='';" />
+            ${result?.secondaryParent ? `<button type="button" class="nv-btn nv-btn-tinted nv-btn-block" style="margin-top:10px;" onclick="promptClearSecondaryParent(event, '${escRoot}', ${target.rowNum}, '${esc(result.secondaryParent).replace(/'/g, "\\'")}', '${escChar}')">2차 파생 표식 해제 (↳ ${esc(result.secondaryParent)} 제거)</button>` : ""}
             <button type="button" class="nv-btn nv-btn-block" style="margin-top:10px;color:var(--nv-system-red);" onclick="approveCharacterExclusion('${escRoot}',${target.rowNum})">현재 해성계에서 제외</button>
           </div>
           <div style="margin-top:14px;font-size:12px;color:var(--nv-label-tertiary);">실제 변경은 위 버튼을 누르고 확인한 경우에만 실행됩니다.</div>
@@ -8330,6 +8181,10 @@
         renderCurrentPage(true);
 
         if (activeSeriesReport) {
+          const dispMap = {};
+          [...(activeSeriesReport.suspectSecondary || []), ...(activeSeriesReport.added || []), ...(activeSeriesReport.kept || [])].forEach(x => {
+            if (x && x.simp) dispMap[x.simp] = x.display || x.simp;
+          });
           const doneSet = new Set(chars);
           activeSeriesReport.suspectSecondary = (activeSeriesReport.suspectSecondary || []).filter(x => !doneSet.has(x.simp));
           activeSeriesReport.added = (activeSeriesReport.added || []).filter(x => !doneSet.has(x.simp));
@@ -8337,11 +8192,11 @@
           activeSeriesReport.totalCount = activeSeriesReport.suspectSecondary.length + activeSeriesReport.added.length + activeSeriesReport.kept.length;
           if (mode === "move") {
             const delList = activeSeriesReport.delegated || [];
-            chars.forEach(c => delList.push({ simp: c, display: c, childRoot: targetRoot, mergedData: Boolean(data && data.mergedChars && data.mergedChars.includes(c)) }));
+            chars.forEach(c => delList.push({ simp: c, display: dispMap[c] || c, childRoot: targetRoot, mergedData: Boolean(data && data.mergedChars && data.mergedChars.includes(c)) }));
             activeSeriesReport.delegated = delList;
           } else {
             const exList = activeSeriesReport.excluded || [];
-            chars.forEach(c => exList.push({ simp: c, display: c, preservedUnclassified: Boolean(data && data.preservedChars && data.preservedChars.includes(c)), reason: "사용자 직접 제외" }));
+            chars.forEach(c => exList.push({ simp: c, display: dispMap[c] || c, preservedUnclassified: Boolean(data && data.preservedChars && data.preservedChars.includes(c)), reason: "사용자 직접 제외" }));
             activeSeriesReport.excluded = exList;
           }
           renderSeriesReanalysisReport(activeSeriesReport);
