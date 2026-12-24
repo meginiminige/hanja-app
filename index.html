@@ -5197,6 +5197,7 @@
           if (sr.smallSecondaryCount > 0) parts.push(`소규모2차 ${sr.smallSecondaryCount}자`);
           if (sr.suspectCount > 0) parts.push(`애매 ${sr.suspectCount}자`);
           if (sr.delegatedCount > 0) parts.push(`하위분리 ${sr.delegatedCount}자`);
+          if (sr.excludeCandidateCount > 0) parts.push(`제외후보 ${sr.excludeCandidateCount}자`);
           if (sr.movedCount > 0) parts.push(`오탐 ${sr.movedCount}자`);
           const extra = parts.length ? " · " + parts.join(" · ") : "";
           showBanner(`[${sr.root}] 재분석 완료 (총 ${sr.totalCount || 0}자${extra})`, {
@@ -7989,6 +7990,7 @@
       const added = Array.isArray(report.added) ? report.added : [];
       const kept = Array.isArray(report.kept) ? report.kept : [];
       const delegated = Array.isArray(report.delegated) ? report.delegated : [];
+      const excludeCandidates = Array.isArray(report.excludeCandidates) ? report.excludeCandidates : [];
       const excluded = Array.isArray(report.excluded) ? report.excluded : [];
 
       const proposalCharCount = proposals.reduce((acc, p) => acc + ((p.items || []).length), 0);
@@ -8120,9 +8122,20 @@
         </div>
       ` : "";
 
+      const excludeCandidatesHtml = excludeCandidates.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <div style="font-size:13px;font-weight:700;color:var(--nv-system-red);margin-bottom:4px;">제외 후보 · 승인 시에만 제외 (${excludeCandidates.length}자)</div>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">기존 행은 자동 삭제·미분류 이동하지 않습니다. 아래에서 체크한 항목만 제외됩니다.</div>
+          ${excludeCandidates.map(ex => buildCheckRow(
+            { simp: ex.simp, display: ex.display, parent: "", note: ex.reason || "제외 후보" },
+            `<span class="nv-match-tag" style="color:var(--nv-system-red);">제외 후보</span>`
+          )).join("")}
+        </div>
+      ` : "";
+
       const excludedHtml = excluded.length ? `
         <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
-          <div style="font-size:13px;font-weight:700;color:var(--nv-system-red);margin-bottom:6px;">오탐 제외됨 (${excluded.length}자)</div>
+          <div style="font-size:13px;font-weight:700;color:var(--nv-system-red);margin-bottom:6px;">제외 완료 (${excluded.length}자)</div>
           ${excluded.map(ex => `
             <div style="font-size:13px;padding:4px 0;color:var(--nv-label-secondary);">
               <strong class="nv-zh-simp" style="color:var(--nv-label-primary);">${esc(ex.display || ex.simp)}</strong> · ${esc(ex.reason || "제외")}${ex.preservedUnclassified ? " (학습 데이터 미분류 보존)" : ""}
@@ -8131,7 +8144,7 @@
         </div>
       ` : "";
 
-      const hasSelectable = (proposalCharCount + smallSecCharCount + suspect.length + added.length + kept.length) > 0;
+      const hasSelectable = (proposalCharCount + smallSecCharCount + suspect.length + added.length + kept.length + excludeCandidates.length) > 0;
       const controlsHtml = hasSelectable ? `
         <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--nv-separator);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -8164,6 +8177,7 @@
           ${addedHtml}
           ${keptHtml}
           ${delegatedHtml}
+          ${excludeCandidatesHtml}
           ${excludedHtml}
           ${controlsHtml}
         </div>`;
@@ -8316,6 +8330,7 @@
           (activeSeriesReport.suspectSecondary || []).forEach(collectItem);
           (activeSeriesReport.added || []).forEach(collectItem);
           (activeSeriesReport.kept || []).forEach(collectItem);
+          (activeSeriesReport.excludeCandidates || []).forEach(collectItem);
 
           const doneSet = new Set(chars);
           activeSeriesReport.secondaryProposals = (activeSeriesReport.secondaryProposals || [])
@@ -8327,6 +8342,7 @@
           activeSeriesReport.suspectSecondary = (activeSeriesReport.suspectSecondary || []).filter(x => !doneSet.has(x.simp));
           activeSeriesReport.added = (activeSeriesReport.added || []).filter(x => !doneSet.has(x.simp));
           activeSeriesReport.kept = (activeSeriesReport.kept || []).filter(x => !doneSet.has(x.simp));
+          activeSeriesReport.excludeCandidates = (activeSeriesReport.excludeCandidates || []).filter(x => !doneSet.has(x.simp));
 
           if (mode === "move") {
             const delList = activeSeriesReport.delegated || [];
