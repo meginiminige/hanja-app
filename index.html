@@ -1067,6 +1067,97 @@
       line-height: 1.68;
       white-space: pre-wrap;
     }
+    .nv-exp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      white-space: normal;
+    }
+    .nv-exp-swipe-item {
+      position: relative;
+      overflow: hidden;
+      border-radius: 7px;
+      background: transparent;
+    }
+    .nv-exp-swipe-item.is-swiping,
+    .nv-exp-swipe-item.is-swipe-open {
+      background: var(--nv-system-red);
+    }
+    .nv-exp-swipe-track {
+      position: relative;
+      z-index: 2;
+      background: var(--nv-bg-grouped);
+      padding: 4px 2px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      touch-action: pan-y;
+      will-change: transform;
+      transition: transform var(--nv-dur-base) var(--nv-ease-spring);
+    }
+    .nv-exp-swipe-item.is-swiping > .nv-exp-swipe-track {
+      transition: none;
+    }
+    .nv-exp-swipe-text {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .nv-exp-swipe-actions {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 68px;
+      z-index: 1;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+      pointer-events: none;
+      visibility: hidden;
+      opacity: 0;
+    }
+    .nv-exp-swipe-item.is-swiping .nv-exp-swipe-actions,
+    .nv-exp-swipe-item.is-swipe-open .nv-exp-swipe-actions {
+      pointer-events: auto;
+      visibility: visible;
+      opacity: 1;
+    }
+    .nv-exp-swipe-item.is-swipe-open .nv-exp-swipe-actions {
+      z-index: 3;
+    }
+    .nv-exp-swipe-del {
+      width: 68px;
+      height: 100%;
+      border-radius: 0;
+      background: var(--nv-system-red);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nv-exp-desktop-del {
+      display: none;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      border-radius: 5px;
+      color: var(--nv-system-red);
+      font-size: 14px;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity var(--nv-dur-fast) var(--nv-ease-std);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .nv-exp-desktop-del { display: inline-flex; }
+      .nv-exp-swipe-item:hover .nv-exp-desktop-del,
+      .nv-exp-desktop-del:focus-visible { opacity: 0.85; }
+    }
 
     /* Character Selector Row */
     .nv-char-selector {
@@ -3833,7 +3924,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -5089,7 +5180,7 @@
             box.innerHTML = `
               <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:4px;">저장됨</div>
               <div class="nv-translation-line">${esc(res.translation || "")}</div>
-              <div class="nv-notes-line">${formatNotesWithPinyin(res.explanation || "")}</div>
+              <div class="nv-notes-line">${buildExplanationItemsHtml(res.explanation || "", res.qRow || appState.draftQRow)}</div>
             `;
           }
         }
@@ -5679,7 +5770,7 @@
           <div class="nv-disclosure-inner">
             <div class="nv-explanation-box">
               <div class="nv-translation-line">${esc(item.translation || "(번역 없음)")}</div>
-              <div class="nv-notes-line">${item.explanation ? formatNotesWithPinyin(item.explanation) : "(해설 없음)"}</div>
+              <div class="nv-notes-line">${item.explanation ? buildExplanationItemsHtml(item.explanation, item.qRow) : "(해설 없음)"}</div>
             </div>
           </div>
         </div>
@@ -5909,6 +6000,156 @@
         if (!/[a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/.test(body)) return full;
         return `<span class="nv-pinyin">${open}${body}${close}</span>`;
       });
+    }
+
+    const EXP_SWIPE_WIDTH = 68;
+    let expSwipeState = null;
+
+    function buildExplanationItemsHtml(text, qRow) {
+      const lines = String(text || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return "(해설 없음)";
+      const rowNum = Number(qRow) || 0;
+      if (rowNum < 2) {
+        return lines.map(l => `<div>${formatNotesWithPinyin(l)}</div>`).join("");
+      }
+      return `<div class="nv-exp-list" data-qrow="${rowNum}">` + lines.map((line, idx) => `
+        <div class="nv-exp-swipe-item" data-qrow="${rowNum}" data-idx="${idx}">
+          <div class="nv-exp-swipe-actions" aria-hidden="true">
+            <button type="button" class="nv-exp-swipe-del" onclick="deleteExplanationLine(event, ${rowNum}, ${idx})">삭제</button>
+          </div>
+          <div class="nv-exp-swipe-track">
+            <div class="nv-exp-swipe-text">${formatNotesWithPinyin(line)}</div>
+            <button type="button" class="nv-exp-desktop-del" title="이 해설 항목 삭제" aria-label="항목 삭제" onclick="deleteExplanationLine(event, ${rowNum}, ${idx})">×</button>
+          </div>
+        </div>
+      `).join("") + `</div>`;
+    }
+
+    function setExpSwipeOffset(item, offsetPx) {
+      if (!item) return;
+      const track = item.querySelector(".nv-exp-swipe-track");
+      const actions = item.querySelector(".nv-exp-swipe-actions");
+      if (track) track.style.transform = offsetPx ? `translate3d(${offsetPx}px, 0, 0)` : "";
+      if (actions) actions.setAttribute("aria-hidden", offsetPx < 0 ? "false" : "true");
+    }
+
+    function closeExpSwipeItem(item) {
+      if (!item) return;
+      item.classList.remove("is-swiping", "is-swipe-open");
+      setExpSwipeOffset(item, 0);
+    }
+
+    function openExpSwipeItem(item) {
+      if (!item) return;
+      document.querySelectorAll(".nv-exp-swipe-item.is-swipe-open").forEach(other => {
+        if (other !== item) closeExpSwipeItem(other);
+      });
+      item.classList.remove("is-swiping");
+      item.classList.add("is-swipe-open");
+      setExpSwipeOffset(item, -EXP_SWIPE_WIDTH);
+    }
+
+    function wireExplanationSwipeActions() {
+      document.addEventListener("pointerdown", evt => {
+        const openItem = document.querySelector(".nv-exp-swipe-item.is-swipe-open");
+        if (openItem && !openItem.contains(evt.target)) closeExpSwipeItem(openItem);
+      });
+
+      document.addEventListener("touchstart", e => {
+        if (e.touches.length !== 1) return;
+        const actionArea = e.target.closest(".nv-exp-swipe-actions");
+        if (actionArea) {
+          const actionItem = actionArea.closest(".nv-exp-swipe-item");
+          const openItem = document.querySelector(".nv-exp-swipe-item.is-swipe-open");
+          if (openItem && openItem !== actionItem) closeExpSwipeItem(openItem);
+          return;
+        }
+        const track = e.target.closest(".nv-exp-swipe-track");
+        const item = track ? track.closest(".nv-exp-swipe-item") : null;
+        const openItem = document.querySelector(".nv-exp-swipe-item.is-swipe-open");
+        if (openItem && openItem !== item) closeExpSwipeItem(openItem);
+        if (!item) return;
+        const t = e.touches[0];
+        const baseOffset = item.classList.contains("is-swipe-open") ? -EXP_SWIPE_WIDTH : 0;
+        expSwipeState = {
+          item,
+          startX: t.clientX,
+          startY: t.clientY,
+          baseOffset,
+          curOffset: baseOffset,
+          lockedDir: ""
+        };
+      }, { passive: true });
+
+      document.addEventListener("touchmove", e => {
+        if (!expSwipeState || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - expSwipeState.startX;
+        const dy = t.clientY - expSwipeState.startY;
+        if (!expSwipeState.lockedDir) {
+          if (Math.hypot(dx, dy) < 7) return;
+          if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+            expSwipeState.lockedDir = "x";
+            expSwipeState.item.classList.add("is-swiping");
+          } else {
+            expSwipeState.lockedDir = "y";
+            expSwipeState = null;
+            return;
+          }
+        }
+        if (expSwipeState.lockedDir === "x") {
+          let raw = expSwipeState.baseOffset + dx;
+          let next;
+          if (raw > 0) next = raw * 0.2;
+          else if (raw < -EXP_SWIPE_WIDTH) next = -EXP_SWIPE_WIDTH + (raw + EXP_SWIPE_WIDTH) * 0.25;
+          else next = raw;
+          expSwipeState.curOffset = next;
+          setExpSwipeOffset(expSwipeState.item, next);
+        }
+      }, { passive: true });
+
+      const finishExpSwipe = () => {
+        if (!expSwipeState) return;
+        const st = expSwipeState;
+        expSwipeState = null;
+        if (st.lockedDir === "x") {
+          if (st.curOffset <= -EXP_SWIPE_WIDTH * 0.42) openExpSwipeItem(st.item);
+          else closeExpSwipeItem(st.item);
+        }
+      };
+      document.addEventListener("touchend", finishExpSwipe, { passive: true });
+      document.addEventListener("touchcancel", finishExpSwipe, { passive: true });
+    }
+
+    function deleteExplanationLine(evt, qRow, lineIdx) {
+      if (evt) evt.stopPropagation();
+      const rowNum = Number(qRow) || 0;
+      if (rowNum < 2) return;
+      const qItem = appState.queue.find(x => x.qRow === rowNum);
+      const rItem = appState.recent.find(x => x.qRow === rowNum);
+      const prevExp = String((qItem && qItem.explanation) || (rItem && rItem.explanation) || "");
+      const lines = prevExp.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (lineIdx < 0 || lineIdx >= lines.length) return;
+      lines.splice(lineIdx, 1);
+      const nextExp = lines.join("\n");
+
+      const applyExpLocal = (val) => {
+        if (qItem) qItem.explanation = val;
+        if (rItem) rItem.explanation = val;
+        document.querySelectorAll(`.nv-exp-list[data-qrow="${rowNum}"]`).forEach(listEl => {
+          const parent = listEl.parentElement;
+          if (parent) parent.innerHTML = val ? buildExplanationItemsHtml(val, rowNum) : "(해설 없음)";
+        });
+      };
+
+      applyExpLocal(nextExp);
+      google.script.run
+        .withSuccessHandler(() => showBanner("해설 항목을 삭제했습니다."))
+        .withFailureHandler(err => {
+          applyExpLocal(prevExp);
+          showBanner("해설 저장 실패: " + (err && err.message || err));
+        })
+        .webAppUpdateExplanation(appState.secretKey, rowNum, nextExp);
     }
 
     function buildSeriesSectionsHtml(targetChars, allHighlightChars) {
@@ -6945,7 +7186,7 @@
                 ${it.translation ? `
                   <div class="nv-explanation-box" style="padding-top:10px;">
                     <div class="nv-translation-line">${esc(it.translation)}</div>
-                    ${it.explanation ? `<div class="nv-notes-line">${formatNotesWithPinyin(it.explanation)}</div>` : ""}
+                    ${it.explanation ? `<div class="nv-notes-line">${buildExplanationItemsHtml(it.explanation, it.qRow)}</div>` : ""}
                   </div>
                 ` : ""}
                 ${tileArea}
@@ -8522,7 +8763,7 @@
                   <div class="nv-disclosure-inner">
                     <div class="nv-explanation-box" style="padding:8px 0 2px;">
                       <div class="nv-translation-line">${esc(exTrans || "(번역 없음)")}</div>
-                      ${exNotes ? `<div class="nv-notes-line">${formatNotesWithPinyin(exNotes)}</div>` : ""}
+                      ${exNotes ? `<div class="nv-notes-line">${buildExplanationItemsHtml(exNotes, exItem ? exItem.qRow : 0)}</div>` : ""}
                     </div>
                   </div>
                 </div>`
@@ -8670,7 +8911,7 @@
       if (!card) return;
       let sx = 0, sy = 0, active = false;
       card.addEventListener("touchstart", e => {
-        if (e.target.closest("button, input, textarea, select")) { sx = 0; active = false; return; }
+        if (e.target.closest("button, input, textarea, select, .nv-exp-swipe-item")) { sx = 0; active = false; return; }
         sx = e.touches[0].clientX;
         sy = e.touches[0].clientY;
         active = true;
@@ -8799,6 +9040,7 @@
       wireSheetDragDismiss();
       wireReviewSwipe();
       wireCharacterSwipeActions();
+      wireExplanationSwipeActions();
       wireRootLongPress();
       initSearchBarObserver();
 
