@@ -6130,6 +6130,7 @@
       const prevExp = String((qItem && qItem.explanation) || (rItem && rItem.explanation) || "");
       const lines = prevExp.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (lineIdx < 0 || lineIdx >= lines.length) return;
+      const removedLine = lines[lineIdx];
       lines.splice(lineIdx, 1);
       const nextExp = lines.join("\n");
 
@@ -6144,12 +6145,27 @@
 
       applyExpLocal(nextExp);
       google.script.run
-        .withSuccessHandler(() => showBanner("해설 항목을 삭제했습니다."))
+        .withSuccessHandler(() => {
+          showBanner("해설 항목을 삭제했습니다.", {
+            actionLabel: "실행 취소",
+            duration: 4200,
+            onAction: () => {
+              applyExpLocal(prevExp);
+              google.script.run
+                .withSuccessHandler(() => showBanner("삭제를 취소했습니다."))
+                .withFailureHandler(err => {
+                  applyExpLocal(nextExp);
+                  showBanner("실행 취소 실패: " + (err && err.message || err));
+                })
+                .webAppUpdateExplanation(appState.secretKey, rowNum, prevExp, "", removedLine);
+            }
+          });
+        })
         .withFailureHandler(err => {
           applyExpLocal(prevExp);
           showBanner("해설 저장 실패: " + (err && err.message || err));
         })
-        .webAppUpdateExplanation(appState.secretKey, rowNum, nextExp);
+        .webAppUpdateExplanation(appState.secretKey, rowNum, nextExp, removedLine, "");
     }
 
     function buildSeriesSectionsHtml(targetChars, allHighlightChars) {
