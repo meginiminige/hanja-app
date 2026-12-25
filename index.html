@@ -3303,6 +3303,18 @@
         <span>시트 동기화</span>
       </span>
     </button>
+    <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); openApiUsageSheet()">
+      <span style="display:inline-flex;align-items:center;gap:10px;">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>API 사용량 로그…</span>
+      </span>
+    </button>
+    <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); openStarLineageSheet()">
+      <span style="display:inline-flex;align-items:center;gap:10px;">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>
+        <span>★ 계보 점검…</span>
+      </span>
+    </button>
     <div class="nv-popover-divider"></div>
     <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); toggleSettingsSheet(true)">
       <span style="display:inline-flex;align-items:center;gap:10px;">
@@ -4014,6 +4026,29 @@
     </div>
   </div>
 
+
+  <!-- API Usage Log Sheet -->
+  <div id="apiUsageSheet" class="nv-sheet-backdrop" style="z-index:460;" onclick="if(event.target===this) closeSheetById('apiUsageSheet')">
+    <div class="nv-sheet">
+      <div class="nv-sheet-header">
+        <span>API 사용량 로그</span>
+        <button class="nv-btn-plain" style="font-size:15px;" onclick="closeSheetById('apiUsageSheet')">완료</button>
+      </div>
+      <div id="apiUsageSheetBody" class="nv-sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Star Lineage Audit Sheet -->
+  <div id="starLineageSheet" class="nv-sheet-backdrop" style="z-index:460;" onclick="if(event.target===this) closeSheetById('starLineageSheet')">
+    <div class="nv-sheet">
+      <div class="nv-sheet-header">
+        <span>★ 계보 점검 (0원 스캔)</span>
+        <button class="nv-btn-plain" style="font-size:15px;" onclick="closeSheetById('starLineageSheet')">완료</button>
+      </div>
+      <div id="starLineageSheetBody" class="nv-sheet-body"></div>
+    </div>
+  </div>
+
   <script>
     const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbwAGM27Wz6rdpm4-3e_Mj9QAZctqLpAipqbNB9kVjIJE_COUj824Pqf-GUCzydq7CQA/exec";
     const _params = new URLSearchParams(window.location.search);
@@ -4028,7 +4063,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDeduplicateGroup", "webAppGetApiUsageLogs", "webAppScanStarLineageCandidates", "webAppDismissStarLineageCandidates", "webAppSupplementStarLineage"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -6529,6 +6564,9 @@
       const splitBtn = isSplit
         ? `<button class="nv-btn-plain nv-btn-sm" style="background:var(--nv-accent-tint);color:var(--nv-accent);" onclick="confirmMergeSplitGroup(event, '${esc(g.root).replace(/'/g, "\\'")}')">분리됨 ${g.splitIndex}/${g.splitCount} · 합치기</button>`
         : "";
+      const dupBtn = (g.dupCount || 0) > 0
+        ? `<button class="nv-btn-plain nv-btn-sm" style="background:var(--nv-accent-tint);color:var(--nv-accent);" onclick="confirmDeduplicateGroup(event, '${esc(g.root).replace(/'/g, "\\'")}', '${esc(g.groupKey).replace(/'/g, "\\'")}')">중복 ${g.dupCount}자 · 정리</button>`
+        : "";
       const fillAction = g.emptyCount > 0
         ? `<button class="nv-btn-plain" style="color:var(--nv-accent);" onclick="analyzeSeriesGroup('${esc(g.root)}', this)">${SVG_BOLT}<span>미분석 ${g.emptyCount}자</span></button>`
         : `<button type="button" class="nv-btn-plain nv-stroke-hdr-btn ${appState.strokeAuto ? "is-on" : ""}" onclick="toggleStrokeAuto()">획순</button>`;
@@ -6539,6 +6577,7 @@
             <span class="nv-series-root nv-zh-simp">${esc(g.root)}</span>
             <span class="nv-series-count nv-num">${countTxt}자</span>
             ${splitBtn}
+            ${dupBtn}
             <div class="nv-series-header-actions">
               <button class="nv-btn-plain nv-sec-toggle-btn" onclick="toggleSectionRows(this)">${SVG_CHEV_DOWN}<span>펼치기</span></button>
               ${fillAction}
@@ -7875,6 +7914,9 @@
       const splitBtn = (g.splitCount || 1) > 1
         ? `<button class="nv-btn-plain" style="color:var(--nv-accent);" onclick="confirmMergeSplitGroup(event, '${esc(g.root).replace(/'/g, "\\'")}')">분리됨 ${g.splitIndex}/${g.splitCount} · 합치기</button>`
         : "";
+      const dupBtn = (g.dupCount || 0) > 0
+        ? `<button class="nv-btn-plain" style="color:var(--nv-accent);" onclick="confirmDeduplicateGroup(event, '${esc(g.root).replace(/'/g, "\\'")}', '${esc(g.groupKey).replace(/'/g, "\\'")}')">중복 ${g.dupCount}자 · 정리</button>`
+        : "";
       const fillBtn = g.emptyCount > 0
         ? `<button class="nv-btn-plain" onclick="analyzeSeriesGroup('${esc(g.root)}', this)">${SVG_BOLT}<span>일괄 분석</span></button>`
         : "";
@@ -7884,6 +7926,7 @@
             ${statusText}
             <div style="display:inline-flex;align-items:center;gap:6px;">
               ${splitBtn}
+              ${dupBtn}
               <button class="nv-btn-plain nv-sec-toggle-btn" onclick="toggleSectionRows(this)">${SVG_CHEV_DOWN}<span>펼치기</span></button>
               ${fillBtn}
             </div>
@@ -8666,6 +8709,20 @@
       ` : "";
 
       const hasSelectable = (proposalCharCount + smallSecCharCount + suspect.length + added.length + kept.length + excludeCandidates.length) > 0;
+      const inlineBar = (secKey, showMove, label) => `
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+          ${showMove ? `
+            <select id="srSel_${secKey}" class="nv-select nv-zh-simp" style="flex:1;min-width:120px;max-width:none;height:32px;font-size:13px;" onchange="const ni=document.getElementById('srInp_${secKey}');if(this.value&&ni)ni.value='';">
+              <option value="">성부 선택…</option>
+              ${groupOptionsHtml}
+            </select>
+            <input id="srInp_${secKey}" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:76px;height:32px;font-size:13px;" placeholder="성부 1자" oninput="const s=document.getElementById('srSel_${secKey}');if(this.value&&s)s.value='';" />
+            <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="executeSectionOrganize('${escRoot}','${secKey}','move')">이동</button>
+            <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" onclick="executeSectionOrganize('${escRoot}','${secKey}','marksecondary')">2차표식</button>
+          ` : ""}
+          <button type="button" class="nv-btn nv-btn-sm" style="color:var(--nv-system-red);" onclick="executeSectionOrganize('${escRoot}','${secKey}','exclude')">${label || "제외"}</button>
+        </div>
+      `;
       const controlsHtml = hasSelectable ? `
         <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--nv-separator);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -8695,10 +8752,14 @@
           ${proposalsHtml}
           ${smallSecHtml}
           ${suspectHtml}
+          ${suspect.length ? inlineBar("suspect", true, "제외") : ""}
           ${addedHtml}
+          ${added.length ? inlineBar("added", true, "제외") : ""}
           ${keptHtml}
+          ${kept.length ? inlineBar("kept", true, "제외") : ""}
           ${delegatedHtml}
           ${excludeCandidatesHtml}
+          ${excludeCandidates.length ? inlineBar("excl", false, "선택 제외") : ""}
           ${excludedHtml}
           ${controlsHtml}
         </div>`;
@@ -9428,6 +9489,233 @@
         fetchInitData(true);
       }
     });
+
+    function confirmDeduplicateGroup(evt, rootChar, groupKey) {
+      if (evt) evt.stopPropagation();
+      if (!confirm(`[${rootChar}] 해성계 안의 중복 한자를 합치고 병음순으로 정리할까요? (API 호출 0회)`)) return;
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          renderCurrentPage(true);
+          showBanner(`[${rootChar}] 중복 ${res && res.removedCount || 0}행 정리 완료`);
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("중복 정리 실패: " + (err && err.message || err));
+        })
+        .webAppDeduplicateGroup(appState.secretKey, rootChar, groupKey);
+    }
+
+    function executeSectionOrganize(sourceRoot, secKey, mode) {
+      const secMap = {
+        suspect: activeSeriesReport && activeSeriesReport.suspectSecondary || [],
+        added: activeSeriesReport && activeSeriesReport.added || [],
+        kept: activeSeriesReport && activeSeriesReport.kept || [],
+        excl: activeSeriesReport && activeSeriesReport.excludeCandidates || []
+      };
+      const allowed = new Set((secMap[secKey] || []).map(x => x.simp));
+      const checked = Array.from(document.querySelectorAll("#reanalysisResultBody .nv-sr-chk:checked"))
+        .map(c => c.value)
+        .filter(v => allowed.has(v));
+      if (!checked.length) {
+        showBanner("이 섹션에서 정리할 한자를 먼저 체크해 주세요.");
+        return;
+      }
+      let targetRoot = "";
+      if (mode === "move" || mode === "marksecondary") {
+        const sel = (document.getElementById("srSel_" + secKey)?.value || "").trim();
+        const inp = (document.getElementById("srInp_" + secKey)?.value || "").trim();
+        targetRoot = inp || sel;
+        if (!targetRoot) {
+          showBanner("성부를 선택하거나 1글자를 입력해 주세요.");
+          return;
+        }
+      }
+      seriesReportSelectedChars = new Set(checked);
+      if (mode === "move" || mode === "marksecondary") {
+        const sEl = document.getElementById("seriesReportTargetSelect");
+        const iEl = document.getElementById("seriesReportTargetInput");
+        if (sEl && Array.from(sEl.options).some(o => o.value === targetRoot)) {
+          sEl.value = targetRoot;
+          if (iEl) iEl.value = "";
+        } else if (iEl) {
+          iEl.value = targetRoot;
+          if (sEl) sEl.value = "";
+        }
+      }
+      executeSeriesBatchOrganize(sourceRoot, mode);
+    }
+
+    let _apiLogRows = [];
+    let _apiLogCat = "ALL";
+    function openApiUsageSheet() {
+      document.getElementById("apiUsageSheet")?.classList.add("is-open");
+      const body = document.getElementById("apiUsageSheetBody");
+      if (body) body.innerHTML = `<div class="nv-empty"><div class="nv-empty-sub">API_LOG 불러오는 중…</div></div>`;
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          _apiLogRows = (res && res.rows) || [];
+          renderApiUsageSheet(res && res.summary || {});
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          if (body) body.innerHTML = `<div class="nv-empty"><div class="nv-empty-sub">조회 실패: ${esc(err && err.message || err)}</div></div>`;
+        })
+        .webAppGetApiUsageLogs(appState.secretKey, { category: _apiLogCat });
+    }
+
+    function renderApiUsageSheet(summary) {
+      const body = document.getElementById("apiUsageSheetBody");
+      if (!body) return;
+      const sum = summary || {};
+      const cats = Object.keys(sum.byCategory || {});
+      const chipsHtml = [`<button class="nv-btn-plain nv-btn-sm ${_apiLogCat === "ALL" ? "is-on" : ""}" onclick="_apiLogCat='ALL';openApiUsageSheet()">전체 (${sum.count || 0})</button>`]
+        .concat(cats.map(c => `<button class="nv-btn-plain nv-btn-sm ${_apiLogCat === c ? "is-on" : ""}" onclick="_apiLogCat='${esc(c)}';openApiUsageSheet()">${esc(c)} (${sum.byCategory[c].count})</button>`))
+        .join("");
+
+      const rowsHtml = _apiLogRows.length ? _apiLogRows.map(r => `
+        <div class="nv-bookmark-row" style="gap:3px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;">
+            <strong>${esc(r.category)} · <span class="nv-zh-simp">${esc(r.target || "-")}</span></strong>
+            <span class="nv-num" style="color:var(--nv-accent);font-weight:700;">$${Number(r.costUsd || 0).toFixed(5)}</span>
+          </div>
+          <div style="font-size:12px;color:var(--nv-label-secondary);">${esc(r.step)} · ${esc(r.model)}</div>
+          <div class="nv-num" style="font-size:11.5px;color:var(--nv-label-tertiary);">입력 ${r.promptTokens} · 출력 ${r.outputTokens} · 생각 ${r.thoughtTokens} · 총 ${r.totalTokens} (${esc(r.time)})</div>
+        </div>
+      `).join("") : `<div class="nv-empty"><div class="nv-empty-sub">기록된 API 사용량이 없습니다.</div></div>`;
+
+      body.innerHTML = `
+        <div class="nv-grouped-list" style="padding:12px 14px;margin-bottom:10px;">
+          <div style="font-size:14px;font-weight:700;">누적 $${Number(sum.totalUsd || 0).toFixed(5)} · 총 ${(sum.totalTokens || 0).toLocaleString()} tokens</div>
+          <div class="nv-num" style="font-size:12px;color:var(--nv-label-tertiary);margin-top:2px;">입력 ${(sum.promptTokens || 0).toLocaleString()} · 출력 ${(sum.outputTokens || 0).toLocaleString()} · 생각 ${(sum.thoughtTokens || 0).toLocaleString()}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${chipsHtml}</div>
+        ${rowsHtml}
+      `;
+    }
+
+    let _starAuditData = null;
+    let _starSelectedRoots = new Set();
+    function openStarLineageSheet() {
+      document.getElementById("starLineageSheet")?.classList.add("is-open");
+      const body = document.getElementById("starLineageSheetBody");
+      if (body) body.innerHTML = `<div class="nv-empty"><div class="nv-empty-sub">IDS_DB · FREQ_DB 무료 스캔 중…</div></div>`;
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          _starAuditData = res;
+          _starSelectedRoots = new Set();
+          renderStarLineageSheet();
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          if (body) body.innerHTML = `<div class="nv-empty"><div class="nv-empty-sub">스캔 실패: ${esc(err && err.message || err)}</div></div>`;
+        })
+        .webAppScanStarLineageCandidates(appState.secretKey);
+    }
+
+    function renderStarLineageSheet() {
+      const body = document.getElementById("starLineageSheetBody");
+      if (!body || !_starAuditData) return;
+      const clusters = _starAuditData.clusters || [];
+      const cardsHtml = clusters.length ? clusters.map(cl => {
+        const isChecked = _starSelectedRoots.has(cl.missingRoot);
+        const charsTxt = (cl.items || []).map(it => {
+          const extra = it.extraMissing && it.extraMissing.length ? ` (${it.extraMissing.join(",")})` : "";
+          return `<span class="nv-zh-simp" style="font-weight:700;">${esc(it.char)}</span><span style="font-size:11.5px;color:var(--nv-label-tertiary);">${esc(it.label)}${esc(extra)}</span>`;
+        }).join(" · ");
+        return `
+          <label class="nv-choice-opt ${isChecked ? "is-selected" : ""}" style="cursor:pointer;">
+            <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleStarClusterSelect('${esc(cl.missingRoot).replace(/'/g, "\'")}', this.checked)" style="width:17px;height:17px;accent-color:var(--nv-accent);" />
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <strong class="nv-zh-simp" style="font-size:16px;">${esc(cl.missingRoot)}</strong>
+                <span class="nv-match-tag">예상 비-PASS ${cl.estNonPass}자 · ${(cl.items || []).length}★</span>
+              </div>
+              <div style="margin-top:4px;font-size:12.5px;line-height:1.5;">${charsTxt}</div>
+            </div>
+          </label>
+        `;
+      }).join("") : `<div class="nv-empty"><div class="nv-empty-title">누락 후보 없음</div><div class="nv-empty-sub">점검 대상 ★ 한자 계보가 깔끔합니다.</div></div>`;
+
+      body.innerHTML = `
+        <div class="nv-grouped-list" style="padding:12px 14px;margin-bottom:10px;">
+          <div style="font-size:13.5px;font-weight:700;">★ 총 ${_starAuditData.totalStar || 0}자 · 완료/무시 ${_starAuditData.skippedAuditCount || 0}자 · 누락 묶음 ${clusters.length}개</div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="runStarLineageSupplement()">선택 묶음 보완 (${_starSelectedRoots.size})</button>
+            <button type="button" class="nv-btn nv-btn-sm" style="color:var(--nv-system-red);" onclick="dismissStarLineageSelection()">선택 무시(완료)</button>
+          </div>
+        </div>
+        ${cardsHtml}
+      `;
+    }
+
+    function toggleStarClusterSelect(root, checked) {
+      if (checked) _starSelectedRoots.add(root);
+      else _starSelectedRoots.delete(root);
+      renderStarLineageSheet();
+    }
+
+    function runStarLineageSupplement() {
+      const roots = Array.from(_starSelectedRoots).filter(r => !r.startsWith("TRAD_"));
+      const chars = [];
+      (_starAuditData?.clusters || []).forEach(cl => {
+        if (_starSelectedRoots.has(cl.missingRoot)) {
+          (cl.items || []).forEach(it => chars.push(it.char));
+        }
+      });
+      if (!roots.length && !chars.length) {
+        showBanner("보완할 묶음을 선택해 주세요.");
+        return;
+      }
+      if (!confirm(`선택한 ${roots.length}개 성부 계보를 보완할까요?`)) return;
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          _starAuditData = res && res.auditScan || _starAuditData;
+          _starSelectedRoots = new Set();
+          renderCurrentPage(true);
+          renderStarLineageSheet();
+          showBanner("★ 계보 보완 완료");
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("보완 실패: " + (err && err.message || err));
+        })
+        .webAppSupplementStarLineage(appState.secretKey, roots, chars);
+    }
+
+    function dismissStarLineageSelection() {
+      const chars = [];
+      (_starAuditData?.clusters || []).forEach(cl => {
+        if (_starSelectedRoots.has(cl.missingRoot)) {
+          (cl.items || []).forEach(it => chars.push(it.char));
+        }
+      });
+      if (!chars.length) return;
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          _starAuditData = res;
+          _starSelectedRoots = new Set();
+          renderStarLineageSheet();
+          showBanner(`${chars.length}자 무시(완료) 처리됨`);
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("처리 실패: " + (err && err.message || err));
+        })
+        .webAppDismissStarLineageCandidates(appState.secretKey, chars);
+    }
+
   </script>
 </body>
 </html>
