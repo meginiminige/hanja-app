@@ -3924,7 +3924,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -6022,7 +6022,37 @@
             <button type="button" class="nv-exp-desktop-del" title="이 해설 항목 삭제" aria-label="항목 삭제" onclick="deleteExplanationLine(event, ${rowNum}, ${idx})">×</button>
           </div>
         </div>
-      `).join("") + `</div>`;
+      `).join("") + `<div style="display:flex;justify-content:flex-end;margin-top:4px;"><button type="button" class="nv-btn-plain nv-btn-sm" onclick="promptAppendExplanationTerms(event, ${rowNum})">+ 표현 추가</button></div></div>`;
+    }
+
+    function promptAppendExplanationTerms(evt, qRow) {
+      if (evt) evt.stopPropagation();
+      const rowNum = Number(qRow) || 0;
+      if (rowNum < 2) return;
+      const raw = prompt("해설을 추가할 표현을 입력하세요.\n(쉼표, 공백, 줄바꿈으로 여러 개 가능 · 예: 一处, 猛地)");
+      if (!raw || !raw.trim()) return;
+      setBusyState(true);
+      showBanner("표현 해설 추가 중…");
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          const nextExp = (res && res.explanation) ? String(res.explanation) : "";
+          const qItem = appState.queue.find(x => x.qRow === rowNum);
+          const rItem = appState.recent.find(x => x.qRow === rowNum);
+          if (qItem) qItem.explanation = nextExp;
+          if (rItem) rItem.explanation = nextExp;
+          document.querySelectorAll(`.nv-exp-list[data-qrow="${rowNum}"]`).forEach(listEl => {
+            const parent = listEl.parentElement;
+            if (parent) parent.innerHTML = nextExp ? buildExplanationItemsHtml(nextExp, rowNum) : "(해설 없음)";
+          });
+          const cnt = (res && Number(res.addedCount)) || 0;
+          showBanner(cnt > 0 ? `표현 ${cnt}개 해설을 추가했습니다.` : "이미 해설에 포함된 표현입니다.");
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("표현 추가 실패: " + (err && err.message || err));
+        })
+        .webAppAppendExplanationTerms(appState.secretKey, rowNum, raw.trim());
     }
 
     function setExpSwipeOffset(item, offsetPx) {
