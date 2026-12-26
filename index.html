@@ -68,6 +68,8 @@
       --nv-glass-tabbar-blur: 26px;
       --nv-glass-sheet-alpha: 0.78;
       --nv-glass-sheet-blur: 28px;
+      --nv-glass-audio-alpha: 0.78;
+      --nv-glass-audio-blur: 26px;
 
       /* Palette Tokens (Light — Warm Amber/Gold #C88A00) */
       --nv-bg-primary: #F2F2F7;
@@ -3213,6 +3215,125 @@
     body.nv-no-anim .nv-chevron {
       transition: none !important;
     }
+
+    /* V23: 구절 분할 구분선, 실시간 하이라이트, 리퀴드 글라스 음성 미니 바, 드래그 선택 스피커 */
+    .nv-seg-span {
+      touch-action: manipulation;
+      border-radius: 6px;
+      padding: 1px 2px;
+      transition: background-color 140ms ease;
+    }
+    .nv-seg-span.is-speaking {
+      background: rgba(255, 214, 10, 0.28);
+    }
+    body.dark .nv-seg-span.is-speaking {
+      background: rgba(255, 214, 10, 0.24);
+    }
+    .nv-seg-divider {
+      display: inline-block;
+      width: 2.8px;
+      height: 0.92em;
+      margin: 0 7px;
+      vertical-align: -0.1em;
+      border-radius: 2px;
+      background: rgba(142, 142, 147, 0.34);
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+    body.dark .nv-seg-divider {
+      background: rgba(245, 245, 247, 0.26);
+    }
+    .nv-audio-mini {
+      position: fixed;
+      left: 50%;
+      bottom: 74px;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 135;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, var(--nv-glass-audio-alpha));
+      -webkit-backdrop-filter: saturate(190%) blur(var(--nv-glass-audio-blur));
+      backdrop-filter: saturate(190%) blur(var(--nv-glass-audio-blur));
+      border: 0.5px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 220ms var(--nv-ease-spring), bottom 180ms ease;
+    }
+    body.dark .nv-audio-mini {
+      background: rgba(30, 30, 34, var(--nv-glass-audio-alpha));
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .nv-audio-mini.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .nv-audio-mini.above-review-dock {
+      bottom: 124px;
+    }
+    @media (min-width: 960px) {
+      .nv-audio-mini,
+      .nv-audio-mini.above-review-dock {
+        bottom: 22px;
+      }
+    }
+    .nv-audio-mini-btn {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 7px;
+      border-radius: 999px;
+      color: var(--nv-label-primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nv-audio-mini-btn.is-on {
+      background: var(--nv-accent-tint);
+      color: var(--nv-accent);
+    }
+    .nv-audio-mini-seg {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--nv-label-tertiary);
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+    .nv-sel-speech-btn {
+      position: fixed;
+      z-index: 520;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      backdrop-filter: saturate(180%) blur(18px);
+      border: 0.5px solid var(--nv-accent-border);
+      color: var(--nv-accent);
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+    }
+    body.dark .nv-sel-speech-btn {
+      background: rgba(34, 34, 38, 0.94);
+    }
+    .nv-sel-speech-btn.is-visible {
+      display: inline-flex;
+    }
+    .nv-words-panel.is-swipe-flash {
+      background: rgba(255, 214, 10, 0.24) !important;
+      transition: background-color 220ms ease;
+    }
   </style>
 
 </head>
@@ -3501,11 +3622,7 @@
                   </div>
                 </div>
 
-                <div id="audioScrubberBar" class="nv-audio-scrubber" aria-label="발음 재생 위치 및 음성 선택">
-                  <span id="audioPercentLabel" class="nv-num" style="min-width:34px;">0%</span>
-                  <input id="audioScrubRange" class="nv-audio-range" type="range" min="0" max="100" step="1" value="0" oninput="scrubSpeech(this.value)" />
-                  <select id="audioVoiceSelect" class="nv-voice-picker" onchange="changeVoiceSelection(this.value)" title="중국어 음성 선택"></select>
-                </div>
+
 
                 <div class="nv-desktop-only nv-desktop-review-controls">
                   <div style="display:grid;grid-template-columns:48px 1fr 48px;gap:8px;">
@@ -3659,6 +3776,22 @@
     </button>
   </nav>
   </div>
+
+  <!-- Floating Liquid Glass Audio Mini Player -->
+  <div id="audioMiniPlayer" class="nv-audio-mini" role="region" aria-label="음성 재생 컨트롤">
+    <button type="button" class="nv-audio-mini-btn" onclick="stepSpeechSegment(-1)" title="이전 구절" aria-label="이전 구절">◀</button>
+    <span id="audioMiniSegLabel" class="nv-audio-mini-seg nv-num">1/1</span>
+    <button type="button" class="nv-audio-mini-btn" onclick="stepSpeechSegment(1)" title="다음 구절" aria-label="다음 구절">▶</button>
+    <button type="button" id="audioMiniRateBtn" class="nv-audio-mini-btn nv-num" onclick="cycleSpeechRate()" title="배속 전환">1.0x</button>
+    <button type="button" id="audioMiniLoopBtn" class="nv-audio-mini-btn" onclick="toggleSpeechLoop()" title="현재 구절 반복">↻</button>
+    <button type="button" class="nv-audio-mini-btn" style="color:var(--nv-label-tertiary);" onclick="stopSpeech()" title="닫기" aria-label="닫기">✕</button>
+  </div>
+
+  <!-- Floating Selection Speech Button (Positioned Below Selected Text) -->
+  <button type="button" id="selSpeechBtn" class="nv-sel-speech-btn" onmousedown="event.preventDefault()" onclick="speakCurrentSelection(event)">
+    <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+    <span>듣기</span>
+  </button>
 
   <!-- Floating Review Action Pill (Mobile) -->
   <div id="mobileReviewDock" class="nv-review-dock">
@@ -3867,7 +4000,17 @@
                 </label>
               </div>
               <div class="nv-settings-row">
-                <span>중국어 음성</span>
+                <span>Azure 고퀄리티 음성</span>
+                <select id="settingsAzureVoiceSelect" class="nv-select" onchange="changeAzureVoiceSelection(this.value)">
+                  <option value="zh-CN-XiaoxiaoNeural">Xiaoxiao (자연스러운 여성)</option>
+                  <option value="zh-CN-YunxiNeural">Yunxi (자연스러운 남성)</option>
+                  <option value="zh-CN-XiaoyiNeural">Xiaoyi (밝은 구어체)</option>
+                  <option value="zh-CN-YunjianNeural">Yunjian (차분한 남성)</option>
+                  <option value="zh-TW-HsiaoChenNeural">HsiaoChen (대만 여성)</option>
+                </select>
+              </div>
+              <div class="nv-settings-row">
+                <span>기본(폴백) 음성</span>
                 <select id="settingsVoiceSelect" class="nv-select" onchange="changeVoiceSelection(this.value)"></select>
               </div>
               <div class="nv-slider-row">
@@ -3960,6 +4103,20 @@
                   <div class="nv-mini-slider">
                     <div class="nv-mini-slider-lbl"><span>블러</span><span>0–48px</span></div>
                     <input id="rngGlassSheetBlur" type="range" min="0" max="48" step="1" oninput="applySettingsFromControls()" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="nv-dual-slider-row">
+                <div class="nv-dual-head"><span>음성 미니 바</span><span id="valGlassAudio" class="nv-dual-val nv-num">78% · 26px</span></div>
+                <div class="nv-dual-grid">
+                  <div class="nv-mini-slider">
+                    <div class="nv-mini-slider-lbl"><span>불투명도</span><span>15–100%</span></div>
+                    <input id="rngGlassAudioAlpha" type="range" min="15" max="100" step="1" oninput="applySettingsFromControls()" />
+                  </div>
+                  <div class="nv-mini-slider">
+                    <div class="nv-mini-slider-lbl"><span>블러</span><span>0–48px</span></div>
+                    <input id="rngGlassAudioBlur" type="range" min="0" max="48" step="1" oninput="applySettingsFromControls()" />
                   </div>
                 </div>
               </div>
@@ -4068,7 +4225,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4181,6 +4338,9 @@
       glassTabbarBlur: 26,
       glassSheetAlpha: 78,
       glassSheetBlur: 28,
+      glassAudioAlpha: 78,
+      glassAudioBlur: 26,
+      azureVoice: "zh-CN-XiaoxiaoNeural",
       fontSimp: '"PingFang SC", "Hiragino Sans GB", sans-serif',
       fontTrad: '"PingFang TC", "Hiragino Sans CNS", sans-serif',
       fontKo: '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "SF Pro Text", sans-serif',
@@ -4417,12 +4577,263 @@
       return s.replace(/\s+/g, " ").trim();
     }
 
-    function toggleSpeech(evt, rawText, btnEl) {
-      if (evt) evt.stopPropagation();
-      if (!("speechSynthesis" in window)) {
-        showBanner("이 기기에서 음성 재생을 지원하지 않습니다.");
+    /* V23: Azure Speech + IndexedDB 온디맨드 캐시 + iOS 오디오 잠금 해제 + 플로팅 미니 바 + 구절/선택/스와이프 재생 */
+    const TTS_RATES = [0.75, 1.0, 1.2];
+    const ttsCacheMem = new Map();
+    let sharedAudioEl = null;
+    let speechRate = Number(localStorage.getItem("nv_tts_rate") || 1.0) || 1.0;
+    let speechLoop = false;
+    let lastSegTap = { key: "", time: 0 };
+    let suppressTargetCharUntil = 0;
+
+    function changeAzureVoiceSelection(voice) {
+      appState.prefs.azureVoice = voice || "zh-CN-XiaoxiaoNeural";
+      localStorage.setItem("nv_hanja_prefs_v3", JSON.stringify(appState.prefs));
+    }
+
+    function openTtsDb() {
+      return new Promise(resolve => {
+        try {
+          const req = indexedDB.open("nv_tts_cache_v1", 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains("clips")) db.createObjectStore("clips");
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    async function getCachedTtsUrl(cacheKey) {
+      if (ttsCacheMem.has(cacheKey)) return ttsCacheMem.get(cacheKey);
+      const db = await openTtsDb();
+      if (!db) return null;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction("clips", "readonly");
+          const req = tx.objectStore("clips").get(cacheKey);
+          req.onsuccess = () => {
+            const b64 = req.result;
+            if (!b64) return resolve(null);
+            const url = "data:audio/mpeg;base64," + b64;
+            ttsCacheMem.set(cacheKey, url);
+            resolve(url);
+          };
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    async function saveCachedTtsB64(cacheKey, b64) {
+      const url = "data:audio/mpeg;base64," + b64;
+      ttsCacheMem.set(cacheKey, url);
+      const db = await openTtsDb();
+      if (!db) return;
+      try {
+        const tx = db.transaction("clips", "readwrite");
+        tx.objectStore("clips").put(b64, cacheKey);
+      } catch (e) {}
+    }
+
+    function unlockIosAudio() {
+      try {
+        if (!sharedAudioEl) {
+          sharedAudioEl = new Audio();
+          sharedAudioEl.playsInline = true;
+        }
+        if (!sharedAudioEl.dataset.unlocked) {
+          sharedAudioEl.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+          sharedAudioEl.play().then(() => { sharedAudioEl.pause(); sharedAudioEl.dataset.unlocked = "1"; }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function fetchAzureAudioUrl(text, isWordPair) {
+      const voice = (appState.prefs && appState.prefs.azureVoice) || "zh-CN-XiaoxiaoNeural";
+      const cacheKey = `${voice}|${speechRate}|${isWordPair ? "wp" : "tx"}|${text}`;
+      return getCachedTtsUrl(cacheKey).then(hit => {
+        if (hit) return { url: hit, fallback: false };
+        return new Promise(resolve => {
+          google.script.run
+            .withSuccessHandler(res => {
+              if (res && !res.fallback && res.audioBase64) {
+                saveCachedTtsB64(cacheKey, res.audioBase64);
+                resolve({ url: "data:audio/mpeg;base64," + res.audioBase64, fallback: false });
+              } else {
+                resolve({ url: null, fallback: true });
+              }
+            })
+            .withFailureHandler(() => resolve({ url: null, fallback: true }))
+            .webAppSynthesizeSpeech(appState.secretKey, text, voice, speechRate, Boolean(isWordPair));
+        });
+      });
+    }
+
+    function getDisplaySegmentsForItem(item) {
+      if (!item || item.isNoExample || !item.example) return [];
+      const base = String(item.example || "");
+      const norm = s => String(s || "").replace(/\s+/g, "");
+      if (Array.isArray(item.segments) && item.segments.length > 0 && norm(item.segments.join("")) === norm(base)) {
+        return item.segments;
+      }
+      const m = base.match(/[^。！？；，、,.!?;…
+]+[。！？；，、,.!?;…
+]?/g);
+      return (m && m.length > 0) ? m : [base];
+    }
+
+    function syncAudioMiniPlayer() {
+      const bar = document.getElementById("audioMiniPlayer");
+      if (!bar) return;
+      const dock = document.getElementById("mobileReviewDock");
+      const dockVisible = dock && !dock.classList.contains("is-hidden");
+      bar.classList.toggle("above-review-dock", Boolean(dockVisible));
+      bar.classList.toggle("is-visible", Boolean(audioCtl.playing));
+      const lbl = document.getElementById("audioMiniSegLabel");
+      if (lbl) lbl.textContent = `${Math.min(audioCtl.segIdx + 1, Math.max(1, audioCtl.segments.length))}/${Math.max(1, audioCtl.segments.length)}`;
+      const rBtn = document.getElementById("audioMiniRateBtn");
+      if (rBtn) rBtn.textContent = `${speechRate.toFixed(speechRate === 0.75 ? 2 : 1)}x`;
+      const lBtn = document.getElementById("audioMiniLoopBtn");
+      if (lBtn) lBtn.classList.toggle("is-on", speechLoop);
+    }
+
+    function highlightSpeakingSegment(qRow, segIdx) {
+      document.querySelectorAll(".nv-seg-span.is-speaking").forEach(el => el.classList.remove("is-speaking"));
+      if (qRow && segIdx >= 0) {
+        const el = document.querySelector(`.nv-seg-span[data-qrow="${qRow}"][data-seg-idx="${segIdx}"]`);
+        if (el) el.classList.add("is-speaking");
+      }
+    }
+
+    function cycleSpeechRate() {
+      const idx = TTS_RATES.indexOf(speechRate);
+      speechRate = TTS_RATES[(idx + 1) % TTS_RATES.length];
+      localStorage.setItem("nv_tts_rate", String(speechRate));
+      syncAudioMiniPlayer();
+      if (audioCtl.playing) {
+        playCurrentSegmentSmart(audioCtl.gen);
+      }
+    }
+
+    function toggleSpeechLoop() {
+      speechLoop = !speechLoop;
+      syncAudioMiniPlayer();
+    }
+
+    function stepSpeechSegment(delta) {
+      if (!audioCtl.playing || !audioCtl.segments.length) return;
+      audioCtl.segIdx = Math.max(0, Math.min(audioCtl.segments.length - 1, audioCtl.segIdx + delta));
+      audioCtl.gen = (audioCtl.gen || 0) + 1;
+      playCurrentSegmentSmart(audioCtl.gen);
+    }
+
+    function playCurrentSegmentSmart(token) {
+      if (!audioCtl.playing || token !== audioCtl.gen) return;
+      if (audioCtl.segIdx >= audioCtl.segments.length) {
+        stopSpeech();
         return;
       }
+      const segText = cleanTextForSpeech(audioCtl.segments[audioCtl.segIdx]);
+      if (!segText) {
+        audioCtl.segIdx++;
+        playCurrentSegmentSmart(token);
+        return;
+      }
+      syncAudioMiniPlayer();
+      highlightSpeakingSegment(audioCtl.qRow || 0, audioCtl.segIdx);
+
+      const onFinished = () => {
+        if (!audioCtl.playing || token !== audioCtl.gen) return;
+        if (speechLoop) {
+          playCurrentSegmentSmart(token);
+        } else if (audioCtl.singleSegOnly) {
+          stopSpeech();
+        } else {
+          audioCtl.segIdx++;
+          if (audioCtl.segIdx >= audioCtl.segments.length) stopSpeech();
+          else playCurrentSegmentSmart(token);
+        }
+      };
+
+      // Prefetch next segment while current plays (only for multi-segment Azure playback)
+      if (!audioCtl.singleSegOnly && !audioCtl.isWordPair && audioCtl.segIdx + 1 < audioCtl.segments.length) {
+        const nextTxt = cleanTextForSpeech(audioCtl.segments[audioCtl.segIdx + 1]);
+        if (nextTxt) fetchAzureAudioUrl(nextTxt, false);
+      }
+
+      fetchAzureAudioUrl(segText, Boolean(audioCtl.isWordPair)).then(res => {
+        if (!audioCtl.playing || token !== audioCtl.gen) return;
+        if (res && !res.fallback && res.url && sharedAudioEl) {
+          sharedAudioEl.onended = onFinished;
+          sharedAudioEl.onerror = onFinished;
+          sharedAudioEl.src = res.url;
+          sharedAudioEl.play().catch(() => speakFallbackBrowser(segText, token, onFinished));
+        } else {
+          speakFallbackBrowser(segText, token, onFinished);
+        }
+      });
+    }
+
+    function speakFallbackBrowser(segText, token, onFinished) {
+      if (!("speechSynthesis" in window)) return onFinished();
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      let textToSpeak = segText;
+      if (audioCtl.isWordPair) {
+        const parts = segText.split(/[,，、·/／\s]+/).map(s => s.trim()).filter(Boolean);
+        textToSpeak = parts.length >= 2 ? `${parts[0]}，${parts[1]}。${parts[0]}，${parts[1]}` : `${segText}，${segText}`;
+      }
+      const utter = new SpeechSynthesisUtterance(textToSpeak);
+      utter.lang = "zh-CN";
+      utter.rate = speechRate;
+      const chosen = document.getElementById("settingsVoiceSelect")?.value || localStorage.getItem("nv_tts_voice") || "";
+      if (chosen) {
+        const v = listZhVoices().find(item => item.voiceURI === chosen || item.name === chosen);
+        if (v) utter.voice = v;
+      }
+      utter.onend = onFinished;
+      utter.onerror = onFinished;
+      try { window.speechSynthesis.speak(utter); } catch (e) { onFinished(); }
+    }
+
+    const _origStopSpeech = stopSpeech;
+    stopSpeech = function() {
+      if (sharedAudioEl) {
+        try { sharedAudioEl.pause(); sharedAudioEl.onended = null; } catch (e) {}
+      }
+      audioCtl.qRow = 0;
+      audioCtl.singleSegOnly = false;
+      audioCtl.isWordPair = false;
+      highlightSpeakingSegment(0, -1);
+      _origStopSpeech();
+      syncAudioMiniPlayer();
+    };
+
+    function startSmartSpeech(segments, opts) {
+      opts = opts || {};
+      unlockIosAudio();
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      if (sharedAudioEl) {
+        try { sharedAudioEl.pause(); } catch (e) {}
+      }
+      audioCtl.gen = (audioCtl.gen || 0) + 1;
+      audioCtl.playing = true;
+      audioCtl.segments = segments;
+      audioCtl.segIdx = Math.max(0, Math.min(segments.length - 1, opts.startIdx || 0));
+      audioCtl.text = opts.rawKey || segments.join("");
+      audioCtl.btn = opts.btnEl || null;
+      audioCtl.qRow = opts.qRow || 0;
+      audioCtl.singleSegOnly = Boolean(opts.singleSegOnly);
+      audioCtl.isWordPair = Boolean(opts.isWordPair);
+      document.querySelectorAll(".nv-audio-btn.is-playing").forEach(b => b.classList.remove("is-playing"));
+      if (opts.btnEl) opts.btnEl.classList.add("is-playing");
+      playCurrentSegmentSmart(audioCtl.gen);
+    }
+
+    function toggleSpeech(evt, rawText, btnEl) {
+      if (evt) evt.stopPropagation();
       const clean = cleanTextForSpeech(rawText);
       if (!clean) {
         showBanner("읽을 수 있는 텍스트가 없습니다.");
@@ -4432,7 +4843,118 @@
         stopSpeech();
         return;
       }
-      runSpeechFrom(clean, btnEl, 0);
+      // If playing the current review item's full example, use its AI segments
+      let segs = splitSegments(clean);
+      let qRow = 0;
+      const list = getOrderedQueue();
+      const curItem = list && list[appState.reviewIndex];
+      if (curItem && !curItem.isNoExample && cleanTextForSpeech(curItem.example) === clean) {
+        segs = getDisplaySegmentsForItem(curItem);
+        qRow = curItem.qRow;
+      }
+      startSmartSpeech(segs, { btnEl, rawKey: clean, qRow, singleSegOnly: false, isWordPair: false });
+    }
+
+    function handleReviewTargetCharTap(evt, ch) {
+      if (Date.now() < suppressTargetCharUntil) {
+        if (evt) evt.stopPropagation();
+        return;
+      }
+      pickReviewChar(ch);
+    }
+
+    function handleReviewSegmentTap(evt, qRow, segIdx) {
+      const now = Date.now();
+      const key = `${qRow}:${segIdx}`;
+      if (lastSegTap.key === key && (now - lastSegTap.time) < 300) {
+        lastSegTap = { key: "", time: 0 };
+        suppressTargetCharUntil = now + 360;
+        try { window.getSelection()?.removeAllRanges(); } catch (e) {}
+        hideSelectionSpeechBtn();
+        const item = appState.queue.find(x => x.qRow === qRow) || appState.recent.find(x => x.qRow === qRow);
+        if (!item) return;
+        const segs = getDisplaySegmentsForItem(item);
+        if (!segs[segIdx]) return;
+        startSmartSpeech(segs, { startIdx: segIdx, qRow, singleSegOnly: true, isWordPair: false });
+      } else {
+        lastSegTap = { key, time: now };
+      }
+    }
+
+    function hideSelectionSpeechBtn() {
+      const btn = document.getElementById("selSpeechBtn");
+      if (btn) btn.classList.remove("is-visible");
+    }
+
+    function speakCurrentSelection(evt) {
+      if (evt) evt.stopPropagation();
+      const txt = (window.getSelection()?.toString() || "").trim();
+      hideSelectionSpeechBtn();
+      if (!txt) return;
+      startSmartSpeech([txt], { singleSegOnly: true, isWordPair: false });
+    }
+
+    function wireSelectionSpeechAndWordSwipe() {
+      let selTimer = null;
+      const updateSelBtn = () => {
+        const btn = document.getElementById("selSpeechBtn");
+        if (!btn) return;
+        if (Date.now() < suppressTargetCharUntil) {
+          btn.classList.remove("is-visible");
+          return;
+        }
+        const sel = window.getSelection();
+        const txt = sel ? sel.toString().trim() : "";
+        if (!txt || !/[一-鿿㐀-䶿]/.test(txt) || !sel.rangeCount) {
+          btn.classList.remove("is-visible");
+          return;
+        }
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (!rect || (rect.width === 0 && rect.height === 0)) {
+          btn.classList.remove("is-visible");
+          return;
+        }
+        // Position BELOW the selection rect to avoid iOS native black menu above
+        const top = Math.min(window.innerHeight - 52, Math.max(54, rect.bottom + 8));
+        const left = Math.min(window.innerWidth - 78, Math.max(12, rect.left + rect.width / 2 - 34));
+        btn.style.top = Math.round(top) + "px";
+        btn.style.left = Math.round(left) + "px";
+        btn.classList.add("is-visible");
+      };
+      document.addEventListener("selectionchange", () => {
+        clearTimeout(selTimer);
+        selTimer = setTimeout(updateSelBtn, 140);
+      });
+
+      // Left-to-right swipe on .nv-words-panel -> immediately play A-B-A-B without dragging parent row
+      let wpSwipe = null;
+      document.addEventListener("touchstart", e => {
+        if (e.touches.length !== 1) return;
+        const panel = e.target.closest(".nv-words-panel");
+        if (!panel || !panel.getAttribute("data-words")) return;
+        const t = e.touches[0];
+        wpSwipe = { panel, startX: t.clientX, startY: t.clientY, triggered: false };
+      }, { passive: true, capture: true });
+
+      document.addEventListener("touchmove", e => {
+        if (!wpSwipe || wpSwipe.triggered || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - wpSwipe.startX;
+        const dy = t.clientY - wpSwipe.startY;
+        if (dx > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          wpSwipe.triggered = true;
+          const words = wpSwipe.panel.getAttribute("data-words") || "";
+          if (words) {
+            wpSwipe.panel.classList.add("is-swipe-flash");
+            setTimeout(() => wpSwipe && wpSwipe.panel.classList.remove("is-swipe-flash"), 280);
+            startSmartSpeech([words], { singleSegOnly: true, isWordPair: true });
+          }
+        }
+      }, { passive: true, capture: true });
+
+      const clearWp = () => { wpSwipe = null; };
+      document.addEventListener("touchend", clearWp, { passive: true });
+      document.addEventListener("touchcancel", clearWp, { passive: true });
     }
 
     /* Granular Typography & Preferences */
@@ -4468,6 +4990,8 @@
       rootStyle.setProperty("--nv-glass-tabbar-blur", p.glassTabbarBlur + "px");
       rootStyle.setProperty("--nv-glass-sheet-alpha", (Number(p.glassSheetAlpha) / 100).toFixed(2));
       rootStyle.setProperty("--nv-glass-sheet-blur", p.glassSheetBlur + "px");
+      rootStyle.setProperty("--nv-glass-audio-alpha", (Number(p.glassAudioAlpha) / 100).toFixed(2));
+      rootStyle.setProperty("--nv-glass-audio-blur", p.glassAudioBlur + "px");
 
       rootStyle.setProperty("--nv-font-simp", p.fontSimp);
       rootStyle.setProperty("--nv-font-trad", p.fontTrad);
@@ -4506,6 +5030,9 @@
       setVal("rngGlassTabbarBlur", p.glassTabbarBlur);
       setVal("rngGlassSheetAlpha", p.glassSheetAlpha);
       setVal("rngGlassSheetBlur", p.glassSheetBlur);
+      setVal("rngGlassAudioAlpha", p.glassAudioAlpha);
+      setVal("rngGlassAudioBlur", p.glassAudioBlur);
+      setVal("settingsAzureVoiceSelect", p.azureVoice || "zh-CN-XiaoxiaoNeural");
 
       setVal("fontSelectSimp", p.fontSimp);
       setVal("fontSelectTrad", p.fontTrad);
@@ -4527,6 +5054,7 @@
       setTxt("valGlassHeader", `${p.glassHeaderAlpha}% · ${p.glassHeaderBlur}px`);
       setTxt("valGlassTabbar", `${p.glassTabbarAlpha}% · ${p.glassTabbarBlur}px`);
       setTxt("valGlassSheet", `${p.glassSheetAlpha}% · ${p.glassSheetBlur}px`);
+      setTxt("valGlassAudio", `${p.glassAudioAlpha}% · ${p.glassAudioBlur}px`);
     }
 
     function applySettingsFromControls() {
@@ -4559,7 +5087,9 @@
         glassTabbarAlpha: Number(document.getElementById("rngGlassTabbarAlpha").value),
         glassTabbarBlur: Number(document.getElementById("rngGlassTabbarBlur").value),
         glassSheetAlpha: Number(document.getElementById("rngGlassSheetAlpha").value),
-        glassSheetBlur: Number(document.getElementById("rngGlassSheetBlur").value)
+        glassSheetBlur: Number(document.getElementById("rngGlassSheetBlur").value),
+        glassAudioAlpha: Number(document.getElementById("rngGlassAudioAlpha").value),
+        glassAudioBlur: Number(document.getElementById("rngGlassAudioBlur").value)
       });
       localStorage.setItem("nv_hanja_prefs_v3", JSON.stringify(appState.prefs));
       applyPrefsToDom();
@@ -5917,12 +6447,17 @@
       if (counter) counter.textContent = `${appState.reviewIndex + 1} / ${list.length}`;
 
       const targetSet = new Set(item.chars);
+      const segList = getDisplaySegmentsForItem(item);
       const sentenceHtml = item.isNoExample
         ? `<span style="color:var(--nv-label-tertiary);font-size:16px;">예문 없음</span>`
-        : Array.from(item.example).map(ch => {
-            if (!targetSet.has(ch)) return `<span class="nv-zh-simp">${esc(ch)}</span>`;
-            const picked = appState.reviewSelectedChar === ch || appState.reviewSelectedChar === "ALL";
-            return `<span class="nv-target-char-mark nv-zh-simp ${picked ? "is-picked" : ""}" data-schar="${esc(ch)}" onclick="pickReviewChar('${esc(ch).replace(/'/g, "")}')">${esc(ch)}</span>`;
+        : segList.map((seg, segIdx) => {
+            const inner = Array.from(seg).map(ch => {
+              if (!targetSet.has(ch)) return `<span class="nv-zh-simp">${esc(ch)}</span>`;
+              const picked = appState.reviewSelectedChar === ch || appState.reviewSelectedChar === "ALL";
+              return `<span class="nv-target-char-mark nv-zh-simp ${picked ? "is-picked" : ""}" data-schar="${esc(ch)}" onclick="handleReviewTargetCharTap(event, '${esc(ch).replace(/'/g, "")}')">${esc(ch)}</span>`;
+            }).join("");
+            const divHtml = segIdx > 0 ? `<span class="nv-seg-divider" aria-hidden="true"></span>` : "";
+            return `${divHtml}<span class="nv-seg-span" data-seg-idx="${segIdx}" data-qrow="${item.qRow}" onclick="handleReviewSegmentTap(event, ${item.qRow}, ${segIdx})">${inner}</span>`;
           }).join("");
 
       const pct = Math.round(((appState.reviewIndex + 1) / list.length) * 100);
@@ -6314,9 +6849,10 @@
         if (expSwipeState.lockedDir === "x") {
           let raw = expSwipeState.baseOffset + dx;
           let next;
-          if (raw > 0) next = raw * 0.2;
+          if (raw >= 0) next = 0;
           else if (raw < -EXP_SWIPE_WIDTH) next = -EXP_SWIPE_WIDTH + (raw + EXP_SWIPE_WIDTH) * 0.25;
           else next = raw;
+          expSwipeState.item.classList.toggle("is-swiping", next < 0);
           expSwipeState.curOffset = next;
           setExpSwipeOffset(expSwipeState.item, next);
         }
@@ -6775,7 +7311,7 @@
                     <div class="nv-char-core-gloss">${glossHtml}</div>
 
                     ${(hasWords || hasSent) ? `
-                      <div class="nv-words-panel">
+                      <div class="nv-words-panel" data-words="${hasWords ? esc(r.words) : ""}">
                         ${hasWords ? `
                           <div class="nv-words-header">
                             <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" onclick="toggleAllWordsMeaning(event, '${rowId}', this)">${wordsTextHtml}</button>
@@ -8296,13 +8832,14 @@
         if (charSwipeState.lockedDir === "x") {
           let raw = charSwipeState.baseOffset + dx;
           let next;
-          if (raw > 0) {
-            next = raw * 0.22;
+          if (raw >= 0) {
+            next = 0;
           } else if (raw < -CHAR_SWIPE_WIDTH) {
             next = -CHAR_SWIPE_WIDTH + (raw + CHAR_SWIPE_WIDTH) * 0.28;
           } else {
             next = raw;
           }
+          charSwipeState.row.classList.toggle("is-swiping", next < 0);
           charSwipeState.curOffset = next;
           setCharRowSwipeOffset(charSwipeState.row, next);
         }
@@ -9680,6 +10217,7 @@
       wireSheetDragDismiss();
       wireReviewSwipe();
       wireCharacterSwipeActions();
+      wireSelectionSpeechAndWordSwipe();
       wireExplanationSwipeActions();
       wireRootLongPress();
       initSearchBarObserver();
