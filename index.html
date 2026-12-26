@@ -8792,6 +8792,33 @@
         `;
       };
 
+      const buildInlineActionBar = (secKey, excludeOnly) => {
+        if (excludeOnly) {
+          return `
+            <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+              <button type="button" class="nv-btn nv-btn-sm" style="flex:1;min-height:36px;color:var(--nv-system-red);" onclick="executeSeriesBatchOrganize('${escRoot}', 'exclude', '${secKey}')">선택 항목 제외</button>
+              <button type="button" class="nv-btn-plain nv-btn-sm" onclick="clearSeriesReportSelection()">선택 해제</button>
+            </div>
+          `;
+        }
+        return `
+          <div style="margin-top:10px;padding:10px;border-radius:9px;background:var(--nv-bg-grouped-secondary);border:0.5px solid var(--nv-separator-subtle);">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="srSel_${secKey}" class="nv-select nv-zh-simp" style="flex:1;max-width:none;height:34px;font-size:14px;" onchange="const ni=document.getElementById('srInp_${secKey}');if(this.value&&ni)ni.value='';">
+                <option value="">기존 해성계 선택…</option>
+                ${groupOptionsHtml}
+              </select>
+              <input id="srInp_${secKey}" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:92px;height:34px;font-size:14px;" placeholder="성부 1자" oninput="const s=document.getElementById('srSel_${secKey}');if(this.value&&s)s.value='';" />
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="flex:1;min-height:34px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'move', '${secKey}')">분리·이동</button>
+              <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" style="flex:1;min-height:34px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'marksecondary', '${secKey}')">2차 표식</button>
+              <button type="button" class="nv-btn nv-btn-sm" style="min-height:34px;color:var(--nv-system-red);" onclick="executeSeriesBatchOrganize('${escRoot}', 'exclude', '${secKey}')">제외</button>
+            </div>
+          </div>
+        `;
+      };
+
       const proposalsHtml = proposals.length ? `
         <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
           <div style="font-size:13px;font-weight:700;color:var(--nv-accent);margin-bottom:4px;">2차 파생자 분리 제안 · 직전 파생자별 (${proposalCharCount}자)</div>
@@ -8919,32 +8946,6 @@
         </div>
       ` : "";
 
-      const buildInlineActionBar = (secKey, excludeOnly) => {
-        if (excludeOnly) {
-          return `
-            <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
-              <button type="button" class="nv-btn nv-btn-sm" style="flex:1;min-height:36px;color:var(--nv-system-red);" onclick="executeSeriesBatchOrganize('${escRoot}', 'exclude', '${secKey}')">선택 항목 제외</button>
-              <button type="button" class="nv-btn-plain nv-btn-sm" onclick="clearSeriesReportSelection()">선택 해제</button>
-            </div>
-          `;
-        }
-        return `
-          <div style="margin-top:10px;padding:10px;border-radius:9px;background:var(--nv-bg-grouped-secondary);border:0.5px solid var(--nv-separator-subtle);">
-            <div style="display:flex;gap:6px;align-items:center;">
-              <select id="srSel_${secKey}" class="nv-select nv-zh-simp" style="flex:1;max-width:none;height:34px;font-size:14px;" onchange="const ni=document.getElementById('srInp_${secKey}');if(this.value&&ni)ni.value='';">
-                <option value="">기존 해성계 선택…</option>
-                ${groupOptionsHtml}
-              </select>
-              <input id="srInp_${secKey}" type="text" maxlength="2" class="nv-select nv-zh-simp" style="width:92px;height:34px;font-size:14px;" placeholder="성부 1자" oninput="const s=document.getElementById('srSel_${secKey}');if(this.value&&s)s.value='';" />
-            </div>
-            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-              <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" style="flex:1;min-height:34px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'move', '${secKey}')">분리·이동</button>
-              <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" style="flex:1;min-height:34px;" onclick="executeSeriesBatchOrganize('${escRoot}', 'marksecondary', '${secKey}')">2차 표식</button>
-              <button type="button" class="nv-btn nv-btn-sm" style="min-height:34px;color:var(--nv-system-red);" onclick="executeSeriesBatchOrganize('${escRoot}', 'exclude', '${secKey}')">제외</button>
-            </div>
-          </div>
-        `;
-      };
       const controlsHtml = "";
 
       const curTotal = kept.length + added.length + suspect.length + proposalCharCount + smallSecCharCount;
@@ -9043,15 +9044,18 @@
       const parents = Object.keys(parentCounts);
       if (parents.length === 1) {
         const p = parents[0];
-        const sel = document.getElementById("seriesReportTargetSelect");
-        const inp = document.getElementById("seriesReportTargetInput");
-        if (sel && Array.from(sel.options).some(o => o.value === p)) {
-          sel.value = p;
-          if (inp) inp.value = "";
-        } else if (inp && !inp.value) {
-          inp.value = p;
-          if (sel) sel.value = "";
-        }
+        ["suspect", "added", "kept"].forEach(secKey => {
+          const sel = document.getElementById("srSel_" + secKey);
+          const inp = document.getElementById("srInp_" + secKey);
+          if (!sel && !inp) return;
+          if (sel && Array.from(sel.options).some(o => o.value === p)) {
+            sel.value = p;
+            if (inp) inp.value = "";
+          } else if (inp && !inp.value) {
+            inp.value = p;
+            if (sel) sel.value = "";
+          }
+        });
       }
     }
 
