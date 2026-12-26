@@ -8744,6 +8744,25 @@
 
     let activeSeriesReport = null;
     let seriesReportSelectedChars = new Set();
+    let seriesReportHidePass = true;
+
+    function toggleSeriesReportHidePass() {
+      seriesReportHidePass = !seriesReportHidePass;
+      if (activeSeriesReport) renderSeriesReanalysisReport(activeSeriesReport);
+    }
+
+    function lookupReportRowMeta(root, simp) {
+      const chunks = appState.groupsByRoot[root] || (appState.groupMap[root] ? [appState.groupMap[root]] : []);
+      for (const g of chunks) {
+        const found = (g.rows || []).find(r => r.simp === simp || (Array.isArray(r.chars) && r.chars.includes(simp)));
+        if (found) return found;
+      }
+      for (const g of appState.groups) {
+        const found = (g.rows || []).find(r => r.simp === simp);
+        if (found) return found;
+      }
+      return null;
+    }
 
     function renderSeriesReanalysisReport(report) {
       activeSeriesReport = report;
@@ -8755,13 +8774,35 @@
 
       const root = String(report.root || "");
       const escRoot = esc(root).replace(/'/g, "\\'");
-      const proposals = Array.isArray(report.secondaryProposals) ? report.secondaryProposals : [];
-      const smallSec = Array.isArray(report.smallSecondary) ? report.smallSecondary : [];
-      const suspect = Array.isArray(report.suspectSecondary) ? report.suspectSecondary : [];
-      const added = Array.isArray(report.added) ? report.added : [];
-      const kept = Array.isArray(report.kept) ? report.kept : [];
+      const isItemPass = it => {
+        if (!it) return false;
+        if (typeof it.isPass === "boolean") return it.isPass;
+        if (it.usage && String(it.usage).toUpperCase().includes("PASS")) return true;
+        const rm = lookupReportRowMeta(root, it.simp);
+        return Boolean(rm && rm.isPass);
+      };
+      const filterPass = arr => seriesReportHidePass ? arr.filter(x => !isItemPass(x)) : arr;
+
+      const rawProposals = Array.isArray(report.secondaryProposals) ? report.secondaryProposals : [];
+      const rawSmallSec = Array.isArray(report.smallSecondary) ? report.smallSecondary : [];
+      const rawSuspect = Array.isArray(report.suspectSecondary) ? report.suspectSecondary : [];
+      const rawAdded = Array.isArray(report.added) ? report.added : [];
+      const rawKept = Array.isArray(report.kept) ? report.kept : [];
+      const rawExcludeCandidates = Array.isArray(report.excludeCandidates) ? report.excludeCandidates : [];
+
+      const countPassIn = arr => arr.filter(isItemPass).length;
+      const hiddenPassCount =
+        rawProposals.reduce((s, p) => s + countPassIn(p.items || []), 0) +
+        rawSmallSec.reduce((s, g) => s + countPassIn(g.items || []), 0) +
+        countPassIn(rawSuspect) + countPassIn(rawAdded) + countPassIn(rawKept) + countPassIn(rawExcludeCandidates);
+
+      const proposals = rawProposals.map(p => Object.assign({}, p, { items: filterPass(p.items || []) })).filter(p => p.items.length > 0);
+      const smallSec = rawSmallSec.map(g => Object.assign({}, g, { items: filterPass(g.items || []) })).filter(g => g.items.length > 0);
+      const suspect = filterPass(rawSuspect);
+      const added = filterPass(rawAdded);
+      const kept = filterPass(rawKept);
       const delegated = Array.isArray(report.delegated) ? report.delegated : [];
-      const excludeCandidates = Array.isArray(report.excludeCandidates) ? report.excludeCandidates : [];
+      const excludeCandidates = filterPass(rawExcludeCandidates);
       const excluded = Array.isArray(report.excluded) ? report.excluded : [];
 
       const proposalCharCount = proposals.reduce((acc, p) => acc + ((p.items || []).length), 0);
@@ -8780,12 +8821,29 @@
       const buildCheckRow = (it, tagHtml) => {
         const ch = String(it.simp || "");
         const parentAttr = it.parent ? ` data-parent="${esc(it.parent)}"` : "";
+        const rm = lookupReportRowMeta(root, ch);
+        const usageStr = String(it.usage || (rm && rm.usage) || "").trim();
+        const isPassRow = isItemPass(it);
+        const isStarRow = Boolean(rm && rm.isStar);
+        const pyStr = (rm && rm.pinyin && rm.pinyin !== "-") ? rm.pinyin : "";
+        const meaningRaw = (rm && rm.meaning && rm.meaning !== "-") ? rm.meaning : "";
+        const meaningShort = meaningRaw.length > 34 ? meaningRaw.slice(0, 34) + "…" : meaningRaw;
+        const idsStr = String(it.ids || "").trim();
+
+        const metaBadges = [
+          isStarRow ? `<span style="font-size:11px;font-weight:700;color:var(--nv-accent);">★</span>` : "",
+          usageStr ? `<span class="nv-num" style="font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--nv-fill-tertiary);color:${isPassRow ? "var(--nv-label-quaternary)" : "var(--nv-label-secondary)"};">${isPassRow ? "PASS" : "빈도 " + esc(usageStr)}</span>` : "",
+          pyStr ? `<span class="nv-pinyin" style="font-size:11.5px;color:var(--nv-label-tertiary);">${esc(pyStr)}</span>` : "",
+          idsStr ? `<span class="nv-zh-simp" style="font-size:11px;color:var(--nv-label-tertiary);">IDS ${esc(idsStr)}</span>` : ""
+        ].filter(Boolean).join("");
+
         return `
-          <label class="nv-choice-opt" style="margin-top:6px;padding:9px 10px;cursor:pointer;gap:10px;"${parentAttr}>
+          <label class="nv-choice-opt" style="margin-top:6px;padding:9px 10px;cursor:pointer;gap:10px;${isPassRow ? "opacity:0.55;" : ""}"${parentAttr}>
             <input type="checkbox" class="nv-sr-chk" value="${esc(ch)}" data-parent="${esc(it.parent || "")}" onchange="onSeriesReportCheckChange()" style="width:17px;height:17px;accent-color:var(--nv-accent);flex-shrink:0;" />
             <span class="nv-zh-simp" style="font-size:19px;font-weight:700;min-width:26px;text-align:center;flex-shrink:0;">${esc(it.display || ch)}</span>
             <div style="flex:1;min-width:0;">
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${tagHtml}</div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${tagHtml}${metaBadges}</div>
+              ${meaningShort ? `<div style="font-size:11.5px;color:var(--nv-label-tertiary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(meaningShort)}</div>` : ""}
               ${it.note ? `<div style="font-size:12px;color:var(--nv-label-secondary);margin-top:2px;line-height:1.4;">${esc(it.note)}</div>` : ""}
             </div>
           </label>
@@ -8906,12 +8964,15 @@
       ` : "";
 
       const keptHtml = kept.length ? `
-        <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
-          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">1차 파생 · 유지됨 (${kept.length}자)</div>
-          <div style="font-size:12px;color:var(--nv-label-tertiary);margin-bottom:6px;">AI가 1차로 분류했더라도 2차라고 판단되면 체크해서 직접 분리·표식 지정·제외할 수 있습니다.</div>
+        <details style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--nv-separator);">
+          <summary style="font-size:13px;font-weight:700;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
+            <span>1차 파생 · 유지됨 (${kept.length}자)</span>
+            <span style="font-size:12px;color:var(--nv-accent);font-weight:600;">펼쳐보기 ▾</span>
+          </summary>
+          <div style="font-size:12px;color:var(--nv-label-tertiary);margin:6px 0;">AI가 1차로 분류했더라도 2차라고 판단되면 체크해서 직접 분리·표식 지정·제외할 수 있습니다.</div>
           ${kept.map(it => buildCheckRow(it, `<span style="font-size:11px;color:var(--nv-label-tertiary);">1차 유지</span>`)).join("")}
           ${buildInlineActionBar("kept", false)}
-        </div>
+        </details>
       ` : "";
 
       const delegatedHtml = delegated.length ? `
@@ -8949,9 +9010,15 @@
       const controlsHtml = "";
 
       const curTotal = kept.length + added.length + suspect.length + proposalCharCount + smallSecCharCount;
+      const passToggleHtml = hiddenPassCount > 0 || !seriesReportHidePass
+        ? `<button type="button" class="nv-btn-plain nv-btn-sm ${seriesReportHidePass ? "is-on" : ""}" onclick="toggleSeriesReportHidePass()">${seriesReportHidePass ? `PASS 숨김 (${hiddenPassCount}자)` : "PASS 표시 중"}</button>`
+        : "";
       body.innerHTML = `
         <div class="nv-grouped-list" style="padding:14px;">
-          <div style="font-size:15px;font-weight:700;margin-bottom:4px;" class="nv-zh-simp">[${esc(root)}] 현재 총 ${curTotal}자</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <div style="font-size:15px;font-weight:700;" class="nv-zh-simp">[${esc(root)}] 현재 총 ${curTotal}자</div>
+            ${passToggleHtml}
+          </div>
           <div style="font-size:12.5px;color:var(--nv-label-secondary);">
             1차 유지 ${kept.length} · 1차 추가 ${added.length} · 분리제안 ${proposalCharCount} · 유지2차 ${smallSecCharCount} · 애매 ${suspect.length} · 이동 ${delegated.length} · 제외 ${excluded.length}
           </div>
