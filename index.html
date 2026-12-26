@@ -5887,7 +5887,7 @@
     function switchTab(tab, opts) {
       if (!tab) return;
       const prevTab = appState.activeTab;
-      if (prevTab && prevTab !== tab) saveCurrentTabScroll();
+      if (prevTab) saveCurrentTabScroll();
       const forceTop = Boolean(opts && opts.forceTop);
       stopSpeech();
       toggleQueuePopover(false);
@@ -7049,6 +7049,7 @@
 
     function toggleAllWordsMeaning(evt, rowId, el) {
       if (evt) evt.stopPropagation();
+      if (Date.now() < _suppressWordsClickUntil) return;
       const clickedRow = el ? el.closest(".nv-char-row") : null;
       const matchingRows = Array.from(document.querySelectorAll(`.nv-char-row[data-rowid="${rowId}"]`));
       if (clickedRow && !matchingRows.includes(clickedRow)) matchingRows.unshift(clickedRow);
@@ -9861,19 +9862,45 @@
              Liquid Glass Mini Player + AI Segments + Words L->R Swipe + Selection Speak)
        ========================================================================= */
     const AUDIO_RATES = [0.75, 1.0, 1.2];
+    let _suppressWordsClickUntil = 0;
     const ttsState = {
       rateIdx: Number(localStorage.getItem("nv_audio_rate_idx") || 1),
       repeat: false,
       audioEl: null,
+      currentBlobUrl: null,
+      fallbackTimer: null,
       unlocked: false,
       activeSegments: [],
       segIdx: 0,
       singleMode: false,
+      isReviewSentence: false,
       gen: 0,
       playing: false,
       azureDisabled: false,
       dbPromise: null
     };
+
+    function dataUrlToBlobUrl(dataUrl) {
+      try {
+        const parts = String(dataUrl || "").split(",");
+        if (parts.length < 2) return dataUrl;
+        const mimeMatch = parts[0].match(/data:([^;]+);base64/);
+        const mime = mimeMatch ? mimeMatch[1] : "audio/mpeg";
+        const bin = atob(parts[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return URL.createObjectURL(new Blob([arr], { type: mime }));
+      } catch (e) {
+        return dataUrl;
+      }
+    }
+
+    function releaseCurrentAudioBlob() {
+      if (ttsState.currentBlobUrl && ttsState.currentBlobUrl.startsWith("blob:")) {
+        try { URL.revokeObjectURL(ttsState.currentBlobUrl); } catch (e) {}
+      }
+      ttsState.currentBlobUrl = null;
+    }
 
     function getAudioRate() {
       return AUDIO_RATES[ttsState.rateIdx % AUDIO_RATES.length] || 1.0;
@@ -10009,18 +10036,23 @@
 
     function speakFallbackBrowser(text, rate, token, onDone) {
       if (!("speechSynthesis" in window)) { onDone(); return; }
+      if (ttsState.fallbackTimer) { clearTimeout(ttsState.fallbackTimer); ttsState.fallbackTimer = null; }
       try { window.speechSynthesis.cancel(); } catch (e) {}
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "zh-CN";
-      utter.rate = rate;
-      const chosen = localStorage.getItem("nv_tts_voice") || "";
-      if (chosen) {
-        const v = listZhVoices().find(item => item.voiceURI === chosen || item.name === chosen);
-        if (v) utter.voice = v;
-      }
-      utter.onend = () => { if (token === ttsState.gen) onDone(); };
-      utter.onerror = () => { if (token === ttsState.gen) onDone(); };
-      try { window.speechSynthesis.speak(utter); } catch (e) { onDone(); }
+      ttsState.fallbackTimer = setTimeout(() => {
+        ttsState.fallbackTimer = null;
+        if (!ttsState.playing || token !== ttsState.gen) return;
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "zh-CN";
+        utter.rate = rate;
+        const chosen = localStorage.getItem("nv_tts_voice") || "";
+        if (chosen) {
+          const v = listZhVoices().find(item => item.voiceURI === chosen || item.name === chosen);
+          if (v) utter.voice = v;
+        }
+        utter.onend = () => { if (token === ttsState.gen) onDone(); };
+        utter.onerror = () => { if (token === ttsState.gen) onDone(); };
+        try { window.speechSynthesis.speak(utter); } catch (e) { onDone(); }
+      }, 60);
     }
 
     async function playSmartSegmentAt(token) {
@@ -10031,7 +10063,7 @@
       }
       const rawSeg = ttsState.activeSegments[ttsState.segIdx];
       const cleanSeg = cleanTextForSpeech(rawSeg);
-      highlightSpeakingSegment(ttsState.segIdx);
+      highlightSpeakingSegment(ttsState.isReviewSentence ? ttsState.segIdx : -1);
       syncAudioMiniPlayer();
 
       const advance = () => {
@@ -10061,7 +10093,15 @@
       if (!ttsState.playing || token !== ttsState.gen) return;
 
       if (dataUrl && ttsState.audioEl) {
-        ttsState.audioEl.src = dataUrl;
+        releaseCurrentAudioBlob();
+        const blobUrl = dataUrlToBlobUrl(dataUrl);
+        ttsState.currentBlobUrl = blobUrl;
+        ttsState.audioEl.pause();
+        ttsState.audioEl.onended = null;
+        ttsState.audioEl.onerror = null;
+        ttsState.audioEl.src = blobUrl;
+        ttsState.audioEl.load();
+        try { ttsState.audioEl.currentTime = 0; } catch (e) {}
         ttsState.audioEl.playbackRate = getAudioRate();
         ttsState.audioEl.onended = advance;
         ttsState.audioEl.onerror = () => speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
@@ -10073,7 +10113,7 @@
       speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
     }
 
-    function playSmartSegments(segments, startIdx, singleMode, btnEl) {
+    function playSmartSegments(segments, startIdx, singleMode, btnEl, isReviewSentence) {
       unlockIosAudio();
       stopSpeech();
       const list = (Array.isArray(segments) ? segments : [String(segments || "")]).filter(Boolean);
@@ -10083,6 +10123,7 @@
       ttsState.activeSegments = list;
       ttsState.segIdx = Math.max(0, Math.min(list.length - 1, startIdx || 0));
       ttsState.singleMode = Boolean(singleMode);
+      ttsState.isReviewSentence = Boolean(isReviewSentence);
       if (btnEl) btnEl.classList.add("is-playing");
       syncAudioMiniPlayer();
       playSmartSegmentAt(ttsState.gen);
@@ -10111,16 +10152,24 @@
 
       const onEnd = () => { if (token === ttsState.gen) stopSpeech(); };
       if (dataUrl && ttsState.audioEl) {
-        ttsState.audioEl.src = dataUrl;
+        releaseCurrentAudioBlob();
+        const blobUrl = dataUrlToBlobUrl(dataUrl);
+        ttsState.currentBlobUrl = blobUrl;
+        ttsState.audioEl.pause();
+        ttsState.audioEl.onended = null;
+        ttsState.audioEl.onerror = null;
+        ttsState.audioEl.src = blobUrl;
+        ttsState.audioEl.load();
+        try { ttsState.audioEl.currentTime = 0; } catch (e) {}
         ttsState.audioEl.playbackRate = getAudioRate();
         ttsState.audioEl.onended = onEnd;
         ttsState.audioEl.onerror = () => {
           const seq = words.concat(words);
-          playSmartSegments(seq, 0, false, null);
+          playSmartSegments(seq, 0, false, null, false);
         };
         try { await ttsState.audioEl.play(); return; } catch (e) {}
       }
-      playSmartSegments(words.concat(words), 0, false, null);
+      playSmartSegments(words.concat(words), 0, false, null, false);
     }
 
     // Override stopSpeech & toggleSpeech to integrate smart engine + mini player
@@ -10128,11 +10177,20 @@
     stopSpeech = function() {
       ttsState.gen++;
       ttsState.playing = false;
+      ttsState.isReviewSentence = false;
       ttsState.activeSegments = [];
       ttsState.segIdx = 0;
+      if (ttsState.fallbackTimer) { clearTimeout(ttsState.fallbackTimer); ttsState.fallbackTimer = null; }
       if (ttsState.audioEl) {
-        try { ttsState.audioEl.pause(); ttsState.audioEl.onended = null; } catch (e) {}
+        try {
+          ttsState.audioEl.pause();
+          ttsState.audioEl.onended = null;
+          ttsState.audioEl.onerror = null;
+          ttsState.audioEl.removeAttribute("src");
+          ttsState.audioEl.load();
+        } catch (e) {}
       }
+      releaseCurrentAudioBlob();
       highlightSpeakingSegment(-1);
       _origStopSpeech();
       syncAudioMiniPlayer();
@@ -10146,11 +10204,11 @@
         stopSpeech();
         return;
       }
-      // If current review item matches rawText, use AI segments
       const list = getOrderedQueue();
       const curItem = (appState.activeTab === "review" && list[appState.reviewIndex]) ? list[appState.reviewIndex] : null;
-      const segs = (curItem && curItem.example === rawText) ? getExampleSegments(curItem) : splitSegments(clean);
-      playSmartSegments(segs, 0, false, btnEl);
+      const isRev = Boolean(curItem && curItem.example === rawText);
+      const segs = isRev ? getExampleSegments(curItem) : splitSegments(clean);
+      playSmartSegments(segs, 0, false, btnEl, isRev);
     };
 
     // Double-tap on segment in review sentence -> play that segment only & clear iOS selection
@@ -10169,17 +10227,15 @@
         const item = list[appState.reviewIndex];
         if (!item) return;
         const segs = getExampleSegments(item);
-        playSmartSegments(segs, segIdx, true, null);
+        playSmartSegments(segs, segIdx, true, null, true);
       } else {
         _lastSegTap = { idx: segIdx, ts: now };
       }
     }
 
     function handleTargetCharClick(evt, ch, segIdx) {
-      if (Date.now() < _suppressTargetClickUntil) {
-        if (evt) evt.stopPropagation();
-        return;
-      }
+      if (evt) evt.stopPropagation();
+      if (Date.now() < _suppressTargetClickUntil) return;
       const now = Date.now();
       if (_lastSegTap.idx === segIdx && (now - _lastSegTap.ts) < 320) {
         handleSegmentTap(evt, segIdx);
@@ -10199,12 +10255,13 @@
       playSmartSegments([term], 0, true, null);
     }
 
-    // Words Panel Left -> Right Swipe for A-B-A-B playback
+    // Words Header Left -> Right Swipe for A-B-A-B playback
     function wireWordsSwipeAudio() {
       let ws = null;
       document.addEventListener("touchstart", e => {
         if (e.touches.length !== 1) return;
-        const panel = e.target.closest(".nv-words-panel");
+        const hdr = e.target.closest(".nv-words-header");
+        const panel = hdr ? hdr.closest(".nv-words-panel") : null;
         if (!panel) return;
         const t = e.touches[0];
         ws = { panel, startX: t.clientX, startY: t.clientY, triggered: false };
@@ -10217,6 +10274,7 @@
         const dy = t.clientY - ws.startY;
         if (dx >= 40 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           ws.triggered = true;
+          _suppressWordsClickUntil = Date.now() + 350;
           const rawWords = ws.panel.getAttribute("data-words") || "";
           if (rawWords) playWordsAbab(rawWords, ws.panel);
         }
@@ -10262,6 +10320,8 @@
         clearTimeout(selTimer);
         selTimer = setTimeout(updateSelBtn, 160);
       });
+      window.addEventListener("scroll", hideSelectionSpeakBtn, { passive: true });
+      document.getElementById("workspaceScroll")?.addEventListener("scroll", hideSelectionSpeakBtn, { passive: true });
     }
 
     function speakSelectedText(evt) {
