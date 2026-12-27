@@ -2204,7 +2204,7 @@
       backdrop-filter: saturate(var(--nv-material-saturate)) blur(var(--nv-material-blur));
       border-top: 0.5px solid var(--nv-separator);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
     }
     .nv-tab-btn {
       height: 44px;
@@ -2916,7 +2916,7 @@
       border-top: 0.5px solid rgba(255, 255, 255, 0.55) !important;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
       display: grid !important;
-      grid-template-columns: repeat(3, 1fr) !important;
+      grid-template-columns: repeat(4, 1fr) !important;
       align-items: center !important;
       z-index: 130 !important;
     }
@@ -3350,6 +3350,542 @@
     body.nv-no-anim .nv-chevron {
       transition: none !important;
     }
+
+    /* =========================================================================
+       [V31] Quiz Tab & Offline Pack Styles (Apple HIG + Warm Amber + Liquid Glass)
+       ========================================================================= */
+    .nv-quiz-controls-card {
+      background: var(--nv-bg-grouped);
+      border-radius: var(--nv-r-lg);
+      border: 0.5px solid var(--nv-separator);
+      padding: 10px 12px;
+      margin-bottom: var(--nv-sp-3);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .nv-quiz-type-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 1px;
+    }
+    .nv-quiz-type-bar::-webkit-scrollbar { display: none; }
+    .nv-quiz-type-chip {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 0.5px solid var(--nv-separator);
+      background: var(--nv-fill-quaternary);
+      color: var(--nv-label-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 140ms var(--nv-ease-std), color 140ms var(--nv-ease-std), border-color 140ms var(--nv-ease-std);
+    }
+    .nv-quiz-type-chip.is-active {
+      background: var(--nv-accent);
+      border-color: var(--nv-accent);
+      color: var(--nv-accent-contrast);
+      font-weight: 700;
+    }
+    .nv-quiz-type-chip.is-locked {
+      pointer-events: none;
+    }
+
+    .nv-quiz-sliders-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 0.5px solid var(--nv-separator-subtle);
+    }
+    @media (min-width: 680px) {
+      .nv-quiz-sliders-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+    }
+    .nv-quiz-slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nv-quiz-slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--nv-label-tertiary);
+    }
+    .nv-quiz-slider-val {
+      font-weight: 700;
+      color: var(--nv-accent);
+      font-size: 12.5px;
+    }
+
+    /* Dual Range Slider (1 ~ 10) */
+    .nv-dual-range {
+      position: relative;
+      height: 26px;
+      display: flex;
+      align-items: center;
+    }
+    .nv-dual-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--nv-fill-tertiary);
+      pointer-events: none;
+    }
+    .nv-dual-fill {
+      position: absolute;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--nv-accent);
+      pointer-events: none;
+    }
+    .nv-dual-ticks {
+      position: absolute;
+      left: 9px;
+      right: 9px;
+      height: 4px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .nv-dual-ticks span {
+      width: 2px;
+      height: 4px;
+      border-radius: 1px;
+      background: rgba(142, 142, 147, 0.35);
+    }
+    .nv-dual-range input[type="range"] {
+      position: absolute;
+      left: 0;
+      right: 0;
+      width: 100%;
+      margin: 0;
+      height: 26px;
+      background: transparent;
+      pointer-events: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .nv-dual-range input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      background: transparent;
+    }
+    .nv-dual-range input[type="range"]::-webkit-slider-thumb {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 1.5px solid var(--nv-accent);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+      margin-top: -8px;
+      cursor: pointer;
+    }
+
+    .nv-quiz-util-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 0.5px solid var(--nv-separator-subtle);
+    }
+    .nv-quiz-util-left,
+    .nv-quiz-util-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .nv-quiz-pill-toggle {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 7px;
+      background: var(--nv-fill-quaternary);
+      border: 0.5px solid var(--nv-separator-subtle);
+      color: var(--nv-label-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nv-quiz-pill-toggle.is-on {
+      background: var(--nv-accent-tint);
+      border-color: var(--nv-accent-border);
+      color: var(--nv-accent);
+      font-weight: 700;
+    }
+
+    /* Quiz Stage Card */
+    .nv-quiz-card {
+      background: var(--nv-bg-grouped);
+      border-radius: var(--nv-r-lg);
+      border: 0.5px solid var(--nv-separator);
+      padding: var(--nv-sp-4);
+      margin-bottom: var(--nv-sp-4);
+    }
+    .nv-quiz-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .nv-quiz-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--nv-accent-tint);
+      color: var(--nv-accent);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .nv-quiz-fallback-tag {
+      font-size: 11px;
+      color: var(--nv-label-tertiary);
+      background: var(--nv-fill-tertiary);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .nv-quiz-prompt-box {
+      padding: 6px 2px 14px;
+      border-bottom: 0.5px solid var(--nv-separator-subtle);
+      margin-bottom: 14px;
+    }
+    .nv-quiz-prompt-zh {
+      font-family: var(--nv-font-simp);
+      font-size: var(--nv-example-size);
+      font-weight: var(--nv-example-weight);
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .nv-quiz-prompt-word {
+      font-family: var(--nv-font-simp);
+      font-size: calc(var(--nv-hanzi-size) * 0.92);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      line-height: 1.35;
+      margin-bottom: 6px;
+    }
+    .nv-quiz-prompt-gloss {
+      font-family: var(--nv-font-ko);
+      font-size: var(--nv-gloss-size);
+      font-weight: var(--nv-gloss-weight);
+      color: var(--nv-label-primary);
+      line-height: 1.6;
+    }
+    .nv-quiz-blank {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25em;
+      padding: 0 5px;
+      margin: 0 2px;
+      border-radius: 6px;
+      background: var(--nv-accent-tint);
+      border: 1px dashed var(--nv-accent);
+      color: var(--nv-accent);
+      font-weight: 700;
+    }
+    .nv-quiz-blank.is-filled-right {
+      background: rgba(52, 199, 89, 0.16);
+      border: 1px solid var(--nv-system-green);
+      color: var(--nv-system-green);
+    }
+    .nv-quiz-blank.is-filled-wrong {
+      background: rgba(255, 59, 48, 0.14);
+      border: 1px solid var(--nv-system-red);
+      color: var(--nv-system-red);
+    }
+    .nv-quiz-revealed-trans {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--nv-bg-grouped-secondary);
+      font-family: var(--nv-font-ko);
+      font-size: calc(var(--nv-gloss-size) * 0.92);
+      color: var(--nv-label-secondary);
+      line-height: 1.55;
+    }
+
+    /* Multiple Choice Grids (2~6 vs 7~30 Compact Multi-Column) */
+    .nv-quiz-opts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .nv-quiz-opts.is-single-col {
+      grid-template-columns: 1fr;
+    }
+    .nv-quiz-opts.is-dense {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .nv-quiz-opts.is-ultra {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (min-width: 680px) {
+      .nv-quiz-opts.is-dense { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .nv-quiz-opts.is-ultra { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    .nv-quiz-opt {
+      position: relative;
+      padding: 11px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--nv-separator);
+      background: var(--nv-bg-grouped-secondary);
+      color: var(--nv-label-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-align: center;
+      min-height: 54px;
+      cursor: pointer;
+      transition: background-color 140ms var(--nv-ease-std), border-color 140ms var(--nv-ease-std), transform 140ms var(--nv-ease-spring);
+    }
+    .nv-quiz-opts.is-ultra .nv-quiz-opt {
+      padding: 8px 6px;
+      min-height: 46px;
+    }
+    .nv-quiz-opt-main {
+      font-family: var(--nv-font-simp);
+      font-size: calc(var(--nv-hanzi-size) * 0.82);
+      font-weight: var(--nv-hanzi-weight);
+      line-height: 1.2;
+    }
+    .nv-quiz-opts.is-ultra .nv-quiz-opt-main {
+      font-size: calc(var(--nv-hanzi-size) * 0.7);
+    }
+    .nv-quiz-opt-main.is-pinyin {
+      font-family: var(--nv-font-pinyin);
+      font-size: calc(var(--nv-pinyin-size) * 1.12);
+      font-weight: var(--nv-pinyin-weight);
+    }
+    .nv-quiz-opt.is-correct {
+      background: rgba(52, 199, 89, 0.14);
+      border-color: var(--nv-system-green);
+      box-shadow: inset 0 0 0 1px var(--nv-system-green);
+    }
+    .nv-quiz-opt.is-wrong {
+      background: rgba(255, 59, 48, 0.13);
+      border-color: var(--nv-system-red);
+      box-shadow: inset 0 0 0 1px var(--nv-system-red);
+    }
+    .nv-quiz-opt.is-dimmed {
+      opacity: 0.72;
+    }
+    .nv-quiz-opt.is-inspected {
+      border-color: var(--nv-accent);
+      opacity: 1;
+    }
+    .nv-quiz-opt-sub {
+      width: 100%;
+      margin-top: 4px;
+      padding-top: 5px;
+      border-top: 0.5px solid var(--nv-separator-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--nv-label-secondary);
+      text-align: left;
+    }
+    .nv-quiz-opt-sub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    /* Per-item minus (-) exclude button */
+    .nv-quiz-ex-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 0.5px solid var(--nv-separator);
+      background: var(--nv-bg-secondary);
+      color: var(--nv-label-tertiary);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .nv-quiz-ex-btn:hover,
+    .nv-quiz-ex-btn:active {
+      color: var(--nv-system-red);
+      border-color: var(--nv-system-red);
+      background: rgba(255, 59, 48, 0.1);
+    }
+    .nv-quiz-ex-btn.is-excluded {
+      background: rgba(255, 59, 48, 0.14);
+      color: var(--nv-system-red);
+      border-color: var(--nv-system-red);
+    }
+
+    /* In-Place Compare / Detail Strip (after grading) */
+    .nv-quiz-compare-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .nv-quiz-compare-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--nv-bg-grouped-secondary);
+      border: 0.5px solid var(--nv-separator);
+    }
+    .nv-quiz-compare-row.is-right {
+      border-color: var(--nv-system-green);
+      background: rgba(52, 199, 89, 0.08);
+    }
+    .nv-quiz-compare-row.is-wrong {
+      border-color: var(--nv-system-red);
+      background: rgba(255, 59, 48, 0.08);
+    }
+
+    /* N x N Matching Board (Independent Scrollable Columns for up to 30 pairs) */
+    .nv-quiz-match-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .nv-quiz-match-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+    .nv-quiz-match-grid.is-tall .nv-quiz-match-col {
+      max-height: 54dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+    .nv-quiz-match-card {
+      width: 100%;
+      padding: 10px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--nv-separator);
+      background: var(--nv-bg-grouped-secondary);
+      color: var(--nv-label-primary);
+      text-align: center;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      word-break: break-word;
+      line-height: 1.4;
+      font-size: 13.5px;
+      transition: background-color 140ms var(--nv-ease-std), border-color 140ms var(--nv-ease-std), transform 140ms var(--nv-ease-spring), opacity 180ms ease;
+    }
+    .nv-quiz-match-card.is-zh {
+      font-family: var(--nv-font-simp);
+      font-size: calc(var(--nv-word-size) * 1.15);
+      font-weight: var(--nv-word-weight);
+    }
+    .nv-quiz-match-card.is-py {
+      font-family: var(--nv-font-pinyin);
+      font-size: calc(var(--nv-pinyin-size) * 1.05);
+      font-weight: var(--nv-pinyin-weight);
+    }
+    .nv-quiz-match-card.is-selected {
+      background: var(--nv-accent-tint);
+      border-color: var(--nv-accent);
+      color: var(--nv-accent);
+      font-weight: 700;
+    }
+    .nv-quiz-match-card.is-flash-right {
+      background: rgba(52, 199, 89, 0.22);
+      border-color: var(--nv-system-green);
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    .nv-quiz-match-card.is-flash-wrong {
+      background: rgba(255, 59, 48, 0.18);
+      border-color: var(--nv-system-red);
+      animation: nvQuizShake 240ms ease;
+    }
+    @keyframes nvQuizShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    /* In-Place Match Completion Rows */
+    .nv-quiz-match-done-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .nv-quiz-match-done-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--nv-system-green);
+      background: rgba(52, 199, 89, 0.08);
+    }
+    .nv-quiz-match-done-row.had-mistake {
+      border-color: var(--nv-system-orange);
+      background: rgba(255, 149, 0, 0.10);
+    }
+
+    .nv-quiz-footer-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .nv-quiz-pack-progress {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--nv-fill-tertiary);
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .nv-quiz-pack-fill {
+      height: 100%;
+      background: var(--nv-accent);
+      width: 0%;
+      transition: width 200ms ease;
+    }
+
   </style>
 
 </head>
@@ -3524,6 +4060,13 @@
               </span>
               <span id="sideReviewBadge" class="nv-mac-nav-badge nv-num">0</span>
             </button>
+            <button class="nv-mac-nav-btn" data-tab="quiz" onclick="switchTab('quiz')">
+              <span class="nv-mac-nav-left">
+                <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none"/></svg>
+                <span>퀴즈</span>
+              </span>
+              <span id="sideQuizBadge" class="nv-mac-nav-badge nv-num">0</span>
+            </button>
             <button class="nv-mac-nav-btn" data-tab="input" onclick="switchTab('input')">
               <span class="nv-mac-nav-left">
                 <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -3661,6 +4204,68 @@
           </div>
         </section>
 
+
+        <!-- 1.5 Quiz Page (Offline-capable Re-review Quiz) -->
+        <section id="page-quiz" class="nv-page">
+          <div class="nv-page-head">
+            <h1 class="nv-large-title">퀴즈</h1>
+            <div class="nv-head-actions">
+              <span id="quizPoolSummary" class="nv-review-counter nv-num"></span>
+            </div>
+          </div>
+
+          <div class="nv-quiz-controls-card">
+            <!-- 최상단 슬림 다중 선택 유형 블록 -->
+            <div id="quizTypeBar" class="nv-quiz-type-bar" role="group" aria-label="퀴즈 유형 선택">
+              <button type="button" class="nv-quiz-type-chip is-active" data-qtype="sentence" onclick="toggleQuizType('sentence')">예문 빈칸</button>
+              <button type="button" class="nv-quiz-type-chip is-active" data-qtype="word" onclick="toggleQuizType('word')">단어 빈칸</button>
+              <button type="button" class="nv-quiz-type-chip is-active" data-qtype="match" onclick="toggleQuizType('match')">짝짓기</button>
+              <button type="button" class="nv-quiz-type-chip is-active" data-qtype="tone" onclick="toggleQuizType('tone')">성조 함정</button>
+              <button type="button" class="nv-quiz-type-chip" data-qtype="meaning" onclick="toggleQuizType('meaning')">한자 뜻</button>
+            </div>
+
+            <!-- 보기/짝 개수(2~30) + 빈도 범위(1~10 듀얼) 실시간 슬라이더 -->
+            <div class="nv-quiz-sliders-row">
+              <div class="nv-quiz-slider-box">
+                <div class="nv-quiz-slider-head">
+                  <span>보기 · 짝 개수</span>
+                  <span id="quizChoiceVal" class="nv-quiz-slider-val nv-num">4개</span>
+                </div>
+                <input id="quizChoiceRange" type="range" min="2" max="30" step="1" value="4" oninput="onQuizChoiceInput(this.value)" onchange="onQuizChoiceCommit(this.value)" />
+              </div>
+
+              <div class="nv-quiz-slider-box">
+                <div class="nv-quiz-slider-head">
+                  <span>빈도 범위 (PASS 제외)</span>
+                  <span id="quizFreqVal" class="nv-quiz-slider-val nv-num">1 ~ 10</span>
+                </div>
+                <div class="nv-dual-range" aria-label="빈도 범위 선택">
+                  <div class="nv-dual-track"></div>
+                  <div id="quizFreqFill" class="nv-dual-fill" style="left:0%;width:100%;"></div>
+                  <div class="nv-dual-ticks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                  <input id="quizFreqMin" type="range" min="1" max="10" step="1" value="1" oninput="onQuizFreqInput('min', this.value)" onchange="onQuizFreqCommit()" />
+                  <input id="quizFreqMax" type="range" min="1" max="10" step="1" value="10" oninput="onQuizFreqInput('max', this.value)" onchange="onQuizFreqCommit()" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 컴팩트 유틸 바 -->
+            <div class="nv-quiz-util-bar">
+              <div class="nv-quiz-util-left">
+                <button type="button" id="quizStarOnlyBtn" class="nv-quiz-pill-toggle" onclick="toggleQuizStarOnly()">★ 등록만</button>
+                <button type="button" id="quizMatchSubBtn" class="nv-quiz-pill-toggle" onclick="toggleQuizMatchSubMode()" title="짝짓기 세부 모드 전환">짝짓기: 단어↔뜻</button>
+                <button type="button" id="quizStrokeBtn" class="nv-quiz-pill-toggle" onclick="toggleStrokeAuto()">획순</button>
+              </div>
+              <div class="nv-quiz-util-right">
+                <button type="button" id="quizExcludedBtn" class="nv-quiz-pill-toggle" onclick="openQuizExcludedSheet()">제외됨 0</button>
+                <button type="button" id="quizPackBtn" class="nv-quiz-pill-toggle" onclick="openQuizPackSheet()">오프라인 팩</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="quizStage"></div>
+        </section>
+
         <!-- 2. Input Page -->
         <section id="page-input" class="nv-page">
           <div class="nv-page-head">
@@ -3775,6 +4380,10 @@
     <button class="nv-tab-btn is-active" data-tab="review" onclick="switchTab('review')" aria-label="복습">
       <svg class="nv-ico nv-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6s3-2 10 0v14c-7-2-10 0-10 0V6z"/><path d="M22 6s-3-2-10 0v14c7-2 10 0 10 0V6z"/></svg>
       <span class="nv-tab-label">복습</span>
+    </button>
+    <button class="nv-tab-btn" data-tab="quiz" onclick="switchTab('quiz')" aria-label="퀴즈">
+      <svg class="nv-ico nv-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17.2" r="0.85" fill="currentColor" stroke="none"/></svg>
+      <span class="nv-tab-label">퀴즈</span>
     </button>
     <button class="nv-tab-btn" data-tab="input" onclick="switchTab('input')" aria-label="입력">
       <svg class="nv-ico nv-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -4227,6 +4836,28 @@
       </div>
     </div>
   </div>
+  <!-- Quiz Excluded Items Sheet -->
+  <div id="quizExcludedSheet" class="nv-sheet-backdrop" style="z-index:420;" onclick="if(event.target===this) closeQuizExcludedSheet()">
+    <div class="nv-sheet" style="max-width:560px;">
+      <div class="nv-sheet-header">
+        <span>퀴즈 제외 목록 (유형별)</span>
+        <button class="nv-btn-plain" style="font-size:15px;" onclick="closeQuizExcludedSheet()">완료</button>
+      </div>
+      <div id="quizExcludedBody" class="nv-sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Quiz Offline Pack Manager Sheet -->
+  <div id="quizPackSheet" class="nv-sheet-backdrop" style="z-index:420;" onclick="if(event.target===this) closeQuizPackSheet()">
+    <div class="nv-sheet" style="max-width:520px;">
+      <div class="nv-sheet-header">
+        <span>오프라인 퀴즈 팩 (비행기 모드)</span>
+        <button class="nv-btn-plain" style="font-size:15px;" onclick="closeQuizPackSheet()">완료</button>
+      </div>
+      <div id="quizPackBody" class="nv-sheet-body"></div>
+    </div>
+  </div>
+
 
   <script>
     const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbwAGM27Wz6rdpm4-3e_Mj9QAZctqLpAipqbNB9kVjIJE_COUj824Pqf-GUCzydq7CQA/exec";
@@ -4242,7 +4873,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder", "webAppSearchHistory", "webAppToggleTradAnnotation"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder", "webAppSearchHistory", "webAppToggleTradAnnotation", "webAppBuildQuizPack", "webAppSyncQuizState"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4428,7 +5059,9 @@
       writerTimers: new Map(),
       writerTokens: new Map(),
       writerObserver: null,
-      staleTabs: { review: true, input: true, all: true },
+      reviewedChars: new Set(),
+      reviewedExamples: [],
+      staleTabs: { review: true, quiz: true, input: true, all: true },
       searchDebounce: null,
       prefs: readPrefs()
     };
@@ -4994,6 +5627,7 @@
           radicalColor: styles.getPropertyValue("--nv-stroke-radical").trim() || "#C88A00",
           outlineColor: styles.getPropertyValue("--nv-stroke-outline").trim() || "#D1D1D6",
           showOutline: true,
+          charDataLoader: (char, onComplete, onError) => loadStrokeCharDataOfflineFirst(char, onComplete, onError),
           onLoadCharDataError: () => {
             if (appState.writerTokens.get(el) === token) restoreGlyph(el);
           }
@@ -5066,6 +5700,7 @@
       document.getElementById("menuStrokeToggle")?.classList.toggle("is-checked", appState.strokeAuto);
       document.getElementById("macStrokeToolBtn")?.classList.toggle("is-on", appState.strokeAuto);
       document.querySelectorAll(".nv-stroke-hdr-btn").forEach(b => b.classList.toggle("is-on", appState.strokeAuto));
+      document.getElementById("quizStrokeBtn")?.classList.toggle("is-on", appState.strokeAuto);
     }
 
     function togglePassVisibility() {
@@ -5754,7 +6389,10 @@
             clearWatchdog();
             setBusyState(false);
             document.getElementById("authGate")?.classList.remove("is-open");
-            if (data) ingestServerPayload(data);
+            if (data) {
+              ingestServerPayload(data);
+              saveOfflineSnapshot(data);
+            }
             if (data && data.serverJobs) ingestServerJobs(data.serverJobs, isInitial); else if (bgJobMgr.outbox.length) flushBgOutbox();
             if (isInitial && INITIAL_TEXT && localStorage.getItem("nv_last_initial_text") !== INITIAL_TEXT) {
               localStorage.setItem("nv_last_initial_text", INITIAL_TEXT);
@@ -5782,7 +6420,7 @@
               localStorage.removeItem("nv_webapp_key");
               openAuthGate("비밀키가 올바르지 않습니다.");
             } else {
-              showBanner("동기화 오류: " + msg);
+              bootFromOfflineSnapshotIfAvailable(isInitial, msg);
             }
           })
           .webAppGetInitData(appState.secretKey);
@@ -5886,13 +6524,26 @@
         syncReviewOrderButtons();
       }
       if (data.recentItems) appState.recent = data.recentItems;
+      if (Array.isArray(data.reviewedChars)) {
+        appState.reviewedChars = new Set(data.reviewedChars);
+      } else if (Array.isArray(data.recentItems)) {
+        const rs = new Set(appState.reviewedChars);
+        data.recentItems.forEach(it => { if (it && it.isReviewed && Array.isArray(it.chars)) it.chars.forEach(c => rs.add(c)); });
+        appState.reviewedChars = rs;
+      }
+      if (Array.isArray(data.reviewedExamples)) {
+        appState.reviewedExamples = data.reviewedExamples;
+      }
+      if (data.quizState && typeof data.quizState === "object") {
+        mergeServerQuizState(data.quizState);
+      }
       if (Array.isArray(data.bookmarks)) {
         appState.bookmarks = data.bookmarks;
         appState.bookmarkById = {};
         data.bookmarks.forEach(b => { if (b && b.id) appState.bookmarkById[b.id] = b; });
       }
 
-      appState.staleTabs = { review: true, input: true, all: true };
+      appState.staleTabs = { review: true, quiz: true, input: true, all: true };
       const qLen = String(appState.queue.length);
       document.getElementById("headerQueueCount") && (document.getElementById("headerQueueCount").textContent = qLen);
       document.getElementById("sidebarQueuePill") && (document.getElementById("sidebarQueuePill").textContent = qLen);
@@ -5904,6 +6555,7 @@
       // recentPendingCount는 renderRecentHistory에서 현재 표시 건수(N건)로 갱신
       document.getElementById("sidePendingBadge") && (document.getElementById("sidePendingBadge").textContent = String(pendingCnt));
 
+      updateQuizPoolBadges();
       renderMacSidebarQueue();
     }
 
@@ -5915,6 +6567,9 @@
         appState.staleTabs.input = false;
         renderDraftTiles();
         renderRecentHistory();
+      } else if (appState.activeTab === "quiz" && (force || appState.staleTabs.quiz)) {
+        appState.staleTabs.quiz = false;
+        renderQuizPage();
       } else if (appState.activeTab === "all" && (force || appState.staleTabs.all)) {
         appState.staleTabs.all = false;
         renderAllSeries();
@@ -5924,7 +6579,7 @@
       renderMacSidebarQueue();
     }
 
-    const tabScrollMemory = { review: 0, input: 0, all: 0 };
+    const tabScrollMemory = { review: 0, quiz: 0, input: 0, all: 0 };
 
     function saveCurrentTabScroll() {
       const cur = appState.activeTab;
@@ -5970,7 +6625,7 @@
         btn.classList.toggle("is-active", btn.getAttribute("data-tab") === tab);
       });
 
-      const titleMap = { review: "복습", input: "입력", all: "전체표" };
+      const titleMap = { review: "복습", quiz: "퀴즈", input: "입력", all: "전체표" };
       const inlineTitle = document.getElementById("headerCollapsedTitle");
       if (inlineTitle) inlineTitle.textContent = titleMap[tab] || "谐声系";
 
@@ -6344,6 +6999,14 @@
         isCompletingReview = false;
         appState.queue = appState.queue.filter(it => it.qRow !== qRow);
         appState.recent.forEach(it => { if (it.qRow === qRow) it.isReviewed = true; });
+        if (item && Array.isArray(item.chars)) {
+          item.chars.forEach(c => appState.reviewedChars.add(c));
+          if (!item.isNoExample && item.example && !appState.reviewedExamples.some(e => e.qRow === qRow)) {
+            appState.reviewedExamples.push({ qRow, chars: item.chars, example: item.example, translation: item.translation || "" });
+          }
+          appState.staleTabs.quiz = true;
+          updateQuizPoolBadges();
+        }
         appState.staleTabs.input = true;
         appState.reviewSelectedChar = "";
         const qLen = String(appState.queue.length);
@@ -10918,6 +11581,1683 @@
       if (t) playSmartSegments([t], 0, true, null);
     }
 
+
+    /* =========================================================================
+       [V31] Offline IndexedDB Engine (Snapshot + AI Quiz Pack + Stroke JSON)
+             + Re-review Quiz Engine (5 Types, Multi-Select Chips, 2~30 & 1~10 Sliders,
+               In-Place Grading, Per-Item Independent Exclusion)
+       ========================================================================= */
+    const OFFLINE_DB_NAME = "HanziOfflineDB_v1";
+    const QUIZ_STATE_LS_KEY = "nv_quiz_state_v1";
+    const QUIZ_UI_LS_KEY = "nv_quiz_ui_v1";
+
+    let _offlineDbPromise = null;
+    const _quizPackMem = new Map();     // char -> { meanings, isPolyseme, wordGlosses, updatedAt }
+    const _strokeCacheMem = new Map();  // char -> strokeJsonObj
+    let _quizPackRunning = false;
+    let _quizPackAbort = false;
+
+    function registerOfflineServiceWorker() {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    }
+
+    function openOfflineDb() {
+      if (_offlineDbPromise) return _offlineDbPromise;
+      _offlineDbPromise = new Promise(resolve => {
+        if (!("indexedDB" in window)) return resolve(null);
+        const req = indexedDB.open(OFFLINE_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("snapshot")) db.createObjectStore("snapshot");
+          if (!db.objectStoreNames.contains("quizPack")) db.createObjectStore("quizPack");
+          if (!db.objectStoreNames.contains("strokes")) db.createObjectStore("strokes");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+      return _offlineDbPromise;
+    }
+
+    function idbGet(storeName, key) {
+      return openOfflineDb().then(db => {
+        if (!db) return null;
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(storeName, "readonly");
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result ?? null);
+            req.onerror = () => resolve(null);
+          } catch (e) { resolve(null); }
+        });
+      });
+    }
+
+    function idbPut(storeName, key, val) {
+      return openOfflineDb().then(db => {
+        if (!db) return false;
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(storeName, "readwrite");
+            tx.objectStore(storeName).put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) { resolve(false); }
+        });
+      });
+    }
+
+    function idbGetAllEntries(storeName) {
+      return openOfflineDb().then(db => {
+        if (!db) return [];
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(storeName, "readonly");
+            const store = tx.objectStore(storeName);
+            const out = [];
+            const curReq = store.openCursor();
+            curReq.onsuccess = () => {
+              const cur = curReq.result;
+              if (cur) {
+                out.push([cur.key, cur.value]);
+                cur.continue();
+              } else {
+                resolve(out);
+              }
+            };
+            curReq.onerror = () => resolve([]);
+          } catch (e) { resolve([]); }
+        });
+      });
+    }
+
+    function saveOfflineSnapshot(data) {
+      if (!data || !Array.isArray(data.groups)) return;
+      const snap = {
+        groups: data.groups,
+        starChars: data.starChars || [],
+        mainChars: data.mainChars || [],
+        queueItems: data.queueItems || [],
+        recentItems: data.recentItems || [],
+        reviewedChars: data.reviewedChars || [],
+        reviewedExamples: data.reviewedExamples || [],
+        bookmarks: data.bookmarks || [],
+        quizState: data.quizState || null,
+        savedAt: Date.now()
+      };
+      idbPut("snapshot", "init", snap);
+    }
+
+    async function bootFromOfflineSnapshotIfAvailable(isInitial, errMsg) {
+      const snap = await idbGet("snapshot", "init");
+      if (snap && Array.isArray(snap.groups) && snap.groups.length) {
+        document.getElementById("authGate")?.classList.remove("is-open");
+        ingestServerPayload(snap);
+        if (isInitial) {
+          switchTab(appState.activeTab || "quiz");
+        } else {
+          renderCurrentPage(true);
+        }
+        showBanner("오프라인 모드 · 저장된 데이터로 실행됨", { duration: 3200 });
+        return true;
+      }
+      showBanner("동기화 오류: " + (errMsg || "네트워크 연결 없음"));
+      return false;
+    }
+
+    async function loadStrokeCharDataOfflineFirst(char, onComplete, onError) {
+      try {
+        if (_strokeCacheMem.has(char)) {
+          onComplete(_strokeCacheMem.get(char));
+          return;
+        }
+        const cached = await idbGet("strokes", char);
+        if (cached) {
+          _strokeCacheMem.set(char, cached);
+          onComplete(cached);
+          return;
+        }
+        const url = `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(char)}.json`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const json = await resp.json();
+        _strokeCacheMem.set(char, json);
+        idbPut("strokes", char, json);
+        onComplete(json);
+      } catch (e) {
+        if (typeof onError === "function") onError(e);
+      }
+    }
+
+    const QUIZ_TYPES_META = {
+      sentence: { label: "예문 빈칸" },
+      word: { label: "단어 빈칸" },
+      match: { label: "짝짓기" },
+      tone: { label: "성조 함정" },
+      meaning: { label: "한자 뜻" }
+    };
+
+    const QUIZ_EXCLUDE_BUCKETS = {
+      sentence: "예문 빈칸",
+      word: "단어 빈칸",
+      match_wd: "짝짓기(단어↔뜻)",
+      match_py: "짝짓기(한자↔병음)",
+      tone: "성조 함정",
+      meaning: "한자 뜻"
+    };
+
+    const quizState = {
+      activeTypes: ["sentence", "word", "match", "tone"],
+      matchSubMode: "match_wd", // "match_wd" | "match_py"
+      choiceCount: 4,           // 2 ~ 30
+      freqMin: 1,               // 1 ~ 10
+      freqMax: 10,              // 1 ~ 10
+      starOnly: false,
+      excluded: { sentence: [], word: [], match_wd: [], match_py: [], tone: [], meaning: [] },
+      stats: {},                // key -> { right, wrong, lastAt }
+      updatedAt: 0,
+      currentQ: null,
+      recentKeys: [],
+      dirtySync: false,
+      syncTimer: null
+    };
+
+    function restoreQuizLocalPrefs() {
+      try {
+        const ui = JSON.parse(localStorage.getItem(QUIZ_UI_LS_KEY) || "null");
+        if (ui && typeof ui === "object") {
+          if (Array.isArray(ui.activeTypes) && ui.activeTypes.length) {
+            const valid = ui.activeTypes.filter(t => QUIZ_TYPES_META[t]);
+            if (valid.length) quizState.activeTypes = valid;
+          }
+          if (ui.matchSubMode === "match_wd" || ui.matchSubMode === "match_py") quizState.matchSubMode = ui.matchSubMode;
+          if (ui.choiceCount) quizState.choiceCount = Math.max(2, Math.min(30, Number(ui.choiceCount) || 4));
+          if (ui.freqMin) quizState.freqMin = Math.max(1, Math.min(10, Number(ui.freqMin) || 1));
+          if (ui.freqMax) quizState.freqMax = Math.max(quizState.freqMin, Math.min(10, Number(ui.freqMax) || 10));
+          quizState.starOnly = Boolean(ui.starOnly);
+        }
+      } catch (e) {}
+
+      try {
+        const st = JSON.parse(localStorage.getItem(QUIZ_STATE_LS_KEY) || "null");
+        if (st && typeof st === "object") {
+          if (st.excluded && typeof st.excluded === "object") {
+            Object.keys(quizState.excluded).forEach(k => {
+              quizState.excluded[k] = Array.isArray(st.excluded[k]) ? st.excluded[k] : [];
+            });
+          }
+          if (st.stats && typeof st.stats === "object") quizState.stats = st.stats;
+          quizState.updatedAt = Number(st.updatedAt) || 0;
+        }
+      } catch (e) {}
+    }
+
+    function persistQuizUiPrefs() {
+      try {
+        localStorage.setItem(QUIZ_UI_LS_KEY, JSON.stringify({
+          activeTypes: quizState.activeTypes,
+          matchSubMode: quizState.matchSubMode,
+          choiceCount: quizState.choiceCount,
+          freqMin: quizState.freqMin,
+          freqMax: quizState.freqMax,
+          starOnly: quizState.starOnly
+        }));
+      } catch (e) {}
+    }
+
+    function persistQuizDataState(scheduleServerSync) {
+      quizState.updatedAt = Date.now();
+      try {
+        localStorage.setItem(QUIZ_STATE_LS_KEY, JSON.stringify({
+          excluded: quizState.excluded,
+          stats: quizState.stats,
+          updatedAt: quizState.updatedAt
+        }));
+      } catch (e) {}
+      updateQuizExcludedBadge();
+      if (scheduleServerSync) {
+        quizState.dirtySync = true;
+        clearTimeout(quizState.syncTimer);
+        quizState.syncTimer = setTimeout(() => syncQuizStateToServer(false), 1800);
+      }
+    }
+
+    function syncQuizStateToServer(force) {
+      if (!appState.secretKey || navigator.onLine === false) return;
+      if (!force && !quizState.dirtySync) return;
+      quizState.dirtySync = false;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.quizState) mergeServerQuizState(res.quizState);
+        })
+        .withFailureHandler(() => { quizState.dirtySync = true; })
+        .webAppSyncQuizState(appState.secretKey, {
+          excluded: quizState.excluded,
+          stats: quizState.stats,
+          updatedAt: quizState.updatedAt
+        });
+    }
+
+    function mergeServerQuizState(srv) {
+      if (!srv || typeof srv !== "object") return;
+      const srvTs = Number(srv.updatedAt) || 0;
+      if (srvTs > quizState.updatedAt) {
+        if (srv.excluded && typeof srv.excluded === "object") {
+          Object.keys(quizState.excluded).forEach(k => {
+            quizState.excluded[k] = Array.isArray(srv.excluded[k]) ? srv.excluded[k] : [];
+          });
+        }
+        quizState.updatedAt = srvTs;
+      }
+      if (srv.stats && typeof srv.stats === "object") {
+        Object.keys(srv.stats).forEach(k => {
+          const a = quizState.stats[k] || { right: 0, wrong: 0, lastAt: 0 };
+          const b = srv.stats[k] || {};
+          quizState.stats[k] = {
+            right: Math.max(Number(a.right) || 0, Number(b.right) || 0),
+            wrong: Math.max(Number(a.wrong) || 0, Number(b.wrong) || 0),
+            lastAt: Math.max(Number(a.lastAt) || 0, Number(b.lastAt) || 0)
+          };
+        });
+      }
+      try {
+        localStorage.setItem(QUIZ_STATE_LS_KEY, JSON.stringify({
+          excluded: quizState.excluded,
+          stats: quizState.stats,
+          updatedAt: quizState.updatedAt
+        }));
+      } catch (e) {}
+      updateQuizExcludedBadge();
+    }
+
+    async function initQuizOfflineSystem() {
+      restoreQuizLocalPrefs();
+      syncQuizControlsUi();
+      const packEntries = await idbGetAllEntries("quizPack");
+      packEntries.forEach(([k, v]) => { if (k && v) _quizPackMem.set(String(k), v); });
+      const strokeEntries = await idbGetAllEntries("strokes");
+      strokeEntries.forEach(([k, v]) => { if (k && v) _strokeCacheMem.set(String(k), v); });
+      updateQuizPoolBadges();
+    }
+
+    function getQuizExcludedCount() {
+      return Object.keys(quizState.excluded).reduce((sum, k) => sum + ((quizState.excluded[k] || []).length), 0);
+    }
+
+    function updateQuizExcludedBadge() {
+      const btn = document.getElementById("quizExcludedBtn");
+      if (btn) btn.textContent = `제외됨 ${getQuizExcludedCount()}`;
+    }
+
+    function syncQuizControlsUi() {
+      const bar = document.getElementById("quizTypeBar");
+      if (bar) {
+        const onlyOne = quizState.activeTypes.length <= 1;
+        bar.querySelectorAll(".nv-quiz-type-chip").forEach(chip => {
+          const t = chip.getAttribute("data-qtype");
+          const active = quizState.activeTypes.includes(t);
+          chip.classList.toggle("is-active", active);
+          chip.classList.toggle("is-locked", active && onlyOne);
+        });
+      }
+      const chInp = document.getElementById("quizChoiceRange");
+      const chVal = document.getElementById("quizChoiceVal");
+      if (chInp) chInp.value = String(quizState.choiceCount);
+      if (chVal) chVal.textContent = `${quizState.choiceCount}개`;
+
+      const fMin = document.getElementById("quizFreqMin");
+      const fMax = document.getElementById("quizFreqMax");
+      const fVal = document.getElementById("quizFreqVal");
+      const fFill = document.getElementById("quizFreqFill");
+      if (fMin) fMin.value = String(quizState.freqMin);
+      if (fMax) fMax.value = String(quizState.freqMax);
+      if (fVal) fVal.textContent = quizState.freqMin === quizState.freqMax ? `${quizState.freqMin}` : `${quizState.freqMin} ~ ${quizState.freqMax}`;
+      if (fFill) {
+        const leftPct = ((quizState.freqMin - 1) / 9) * 100;
+        const rightPct = ((quizState.freqMax - 1) / 9) * 100;
+        fFill.style.left = `${leftPct}%`;
+        fFill.style.width = `${Math.max(2, rightPct - leftPct)}%`;
+      }
+      // Dual-range thumb overlap fix (when min==max at right end, lift min thumb above max thumb)
+      if (fMin && fMax) {
+        if (quizState.freqMin === quizState.freqMax && quizState.freqMin >= 9) {
+          fMin.style.zIndex = "4";
+          fMax.style.zIndex = "3";
+        } else {
+          fMin.style.zIndex = "3";
+          fMax.style.zIndex = "4";
+        }
+      }
+
+      document.getElementById("quizStarOnlyBtn")?.classList.toggle("is-on", quizState.starOnly);
+      const msBtn = document.getElementById("quizMatchSubBtn");
+      if (msBtn) {
+        msBtn.textContent = quizState.matchSubMode === "match_wd" ? "짝짓기: 단어↔뜻" : "짝짓기: 한자↔병음";
+        msBtn.style.display = quizState.activeTypes.includes("match") ? "inline-flex" : "none";
+      }
+      document.getElementById("quizStrokeBtn")?.classList.toggle("is-on", appState.strokeAuto);
+      updateQuizExcludedBadge();
+    }
+
+    function toggleQuizType(typeKey) {
+      if (!QUIZ_TYPES_META[typeKey]) return;
+      const idx = quizState.activeTypes.indexOf(typeKey);
+      if (idx >= 0) {
+        if (quizState.activeTypes.length <= 1) return; // lock minimum 1
+        quizState.activeTypes.splice(idx, 1);
+      } else {
+        quizState.activeTypes.push(typeKey);
+      }
+      persistQuizUiPrefs();
+      syncQuizControlsUi();
+      // If current unanswered question's type was turned off, immediately replace
+      if (quizState.currentQ && !quizState.currentQ.graded && !quizState.activeTypes.includes(quizState.currentQ.baseType)) {
+        dealNextQuizQuestion(true);
+      } else if (!quizState.currentQ) {
+        dealNextQuizQuestion(false);
+      }
+    }
+
+    function onQuizChoiceInput(val) {
+      quizState.choiceCount = Math.max(2, Math.min(30, Number(val) || 4));
+      const chVal = document.getElementById("quizChoiceVal");
+      if (chVal) chVal.textContent = `${quizState.choiceCount}개`;
+    }
+
+    function onQuizChoiceCommit(val) {
+      onQuizChoiceInput(val);
+      persistQuizUiPrefs();
+      // Anti-spoiler: if unanswered, push back current question & deal fresh with new N
+      if (!quizState.currentQ || !quizState.currentQ.graded) {
+        dealNextQuizQuestion(true);
+      }
+    }
+
+    function onQuizFreqInput(which, val) {
+      const n = Math.max(1, Math.min(10, Number(val) || 1));
+      if (which === "min") {
+        quizState.freqMin = Math.min(n, quizState.freqMax);
+      } else {
+        quizState.freqMax = Math.max(n, quizState.freqMin);
+      }
+      syncQuizControlsUi();
+    }
+
+    function onQuizFreqCommit() {
+      persistQuizUiPrefs();
+      updateQuizPoolBadges();
+      if (!quizState.currentQ || !quizState.currentQ.graded) {
+        dealNextQuizQuestion(true);
+      }
+    }
+
+    function toggleQuizStarOnly() {
+      quizState.starOnly = !quizState.starOnly;
+      persistQuizUiPrefs();
+      syncQuizControlsUi();
+      updateQuizPoolBadges();
+      if (!quizState.currentQ || !quizState.currentQ.graded) {
+        dealNextQuizQuestion(true);
+      }
+    }
+
+    function toggleQuizMatchSubMode() {
+      quizState.matchSubMode = quizState.matchSubMode === "match_wd" ? "match_py" : "match_wd";
+      persistQuizUiPrefs();
+      syncQuizControlsUi();
+      if (quizState.currentQ && !quizState.currentQ.graded && quizState.currentQ.baseType === "match") {
+        dealNextQuizQuestion(true);
+      }
+    }
+
+    /* ----- Pool Extraction & Parsing Helpers ----- */
+    function getReviewedSeriesPool() {
+      const revSet = appState.reviewedChars || new Set();
+      const matchedGroups = [];
+      const seenGroupKey = new Set();
+      for (const g of appState.groups) {
+        if (!g || !Array.isArray(g.rows)) continue;
+        const hasReviewed = g.rows.some(r => Array.isArray(r.chars) && r.chars.some(c => revSet.has(c)));
+        if (hasReviewed && !seenGroupKey.has(g.groupKey)) {
+          seenGroupKey.add(g.groupKey);
+          matchedGroups.push(g);
+        }
+      }
+      const allNonPassRows = [];
+      const seenSimp = new Set();
+      for (const g of matchedGroups) {
+        for (const r of g.rows) {
+          if (r.isPass || !r.isAnalyzed || !r.simp) continue;
+          if (seenSimp.has(r.simp)) continue;
+          seenSimp.add(r.simp);
+          const fNum = parseFloat(String(r.usage || "").trim());
+          allNonPassRows.push(Object.assign({}, r, {
+            root: g.root,
+            freqNum: isNaN(fNum) ? 5 : Math.round(fNum)
+          }));
+        }
+      }
+      return { groups: matchedGroups, rows: allNonPassRows };
+    }
+
+    function updateQuizPoolBadges() {
+      const pool = getReviewedSeriesPool();
+      const filtered = pool.rows.filter(r => {
+        if (COMMON_HANZI.has(r.simp)) return false;
+        if (quizState.starOnly && !r.isStar && !appState.reviewedChars.has(r.simp)) return false;
+        return r.freqNum >= quizState.freqMin && r.freqNum <= quizState.freqMax;
+      });
+      const sideBadge = document.getElementById("sideQuizBadge");
+      if (sideBadge) sideBadge.textContent = String(pool.rows.length);
+      const sumEl = document.getElementById("quizPoolSummary");
+      if (sumEl) sumEl.textContent = `풀 ${filtered.length}자 / 전체 ${pool.rows.length}자`;
+    }
+
+    function splitOutsideParens(str) {
+      const out = [];
+      let cur = "";
+      let depth = 0;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === "(" || ch === "（") depth++;
+        else if ((ch === ")" || ch === "）") && depth > 0) depth--;
+        if (depth === 0 && (ch === "，" || ch === "," || ch === "、")) {
+          if (cur.trim()) out.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+
+    function parseRowWordPairs(row) {
+      if (!row || !row.words || row.words === "-") return [];
+      const rawWords = String(row.words).split(/[，,、\r\n]+/).map(s => s.trim()).filter(s => s && /[\u4E00-\u9FFF\u3400-\u4DBF]/.test(s));
+      const rawWps = (row.wordsPinyin && row.wordsPinyin !== "-") ? splitOutsideParens(String(row.wordsPinyin)) : [];
+      const packEntry = _quizPackMem.get(row.simp);
+      const aiWordGlosses = (packEntry && packEntry.wordGlosses) ? packEntry.wordGlosses : {};
+
+      const pairs = [];
+      const alignOk = rawWps.length === rawWords.length;
+      for (let i = 0; i < rawWords.length; i++) {
+        const word = rawWords[i];
+        const wpStr = alignOk ? rawWps[i] : "";
+        let py = "";
+        let ko = "";
+        if (wpStr) {
+          const m = wpStr.match(/^(.*?)\s*[(\（]([a-zA-ZāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüÜ\s'\-]+)[)\）]\s*$/);
+          if (m) {
+            ko = m[1].trim();
+            py = m[2].trim();
+          } else {
+            const pm = wpStr.match(/[(\（]([a-zA-ZāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüÜ\s'\-]+)[)\）]/);
+            if (pm) py = pm[1].trim();
+            ko = wpStr.replace(/[(\（][^)\）]*[)\）]/g, "").trim();
+          }
+        }
+        const aiGloss = aiWordGlosses[word] ? String(aiWordGlosses[word]).trim() : "";
+        const finalGloss = (aiGloss || ko).replace(new RegExp(escapeRegex(row.simp), "g"), "").trim();
+        pairs.push({
+          word,
+          pinyin: py,
+          gloss: finalGloss,
+          hasAiGloss: Boolean(aiGloss)
+        });
+      }
+      return pairs;
+    }
+
+    function sanitizeMeaningNoRadical(rawMeaning) {
+      let s = String(rawMeaning || "").replace(/\[[^\]]+\]/g, "").replace(/^\s*[,·:：\-–\/]+\s*/, "").trim();
+      return s || "(뜻 정보 없음)";
+    }
+
+    function isRowPolyseme(row) {
+      const pk = _quizPackMem.get(row.simp);
+      if (pk && (pk.isPolyseme || (Array.isArray(pk.meanings) && pk.meanings.length >= 2))) return true;
+      const m = String(row.meaning || "");
+      return (m.match(/[;；\/]/g) || []).length >= 1;
+    }
+
+    function isExcludedItem(bucket, itemKey) {
+      const arr = quizState.excluded[bucket];
+      return Array.isArray(arr) && arr.includes(itemKey);
+    }
+
+    function shuffleArr(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
+    }
+
+    function weightedPick(candidates, weightFn) {
+      if (!candidates.length) return null;
+      let total = 0;
+      const weights = candidates.map(c => {
+        const w = Math.max(0.1, Number(weightFn(c)) || 1);
+        total += w;
+        return w;
+      });
+      let r = Math.random() * total;
+      for (let i = 0; i < candidates.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return candidates[i];
+      }
+      return candidates[candidates.length - 1];
+    }
+
+    function getStatWeight(statKey) {
+      const st = quizState.stats[statKey];
+      let w = 1.0;
+      if (st) {
+        if (st.wrong > st.right) w += 1.6 + Math.min(2, (st.wrong - st.right) * 0.5);
+        else if (st.right >= 3 && st.wrong === 0) w *= 0.55;
+      }
+      if (quizState.recentKeys.includes(statKey)) w *= 0.15;
+      return w;
+    }
+
+    function recordQuizResult(statKey, isCorrect) {
+      if (!statKey) return;
+      const prev = quizState.stats[statKey] || { right: 0, wrong: 0, lastAt: 0 };
+      if (isCorrect) prev.right++;
+      else prev.wrong++;
+      prev.lastAt = Date.now();
+      quizState.stats[statKey] = prev;
+      persistQuizDataState(true);
+    }
+
+    function buildDistractorRows(targetRow, countNeeded, allPoolRows) {
+      const used = new Set([targetRow.simp]);
+      const out = [];
+      const pushFrom = list => {
+        for (const r of shuffleArr(list)) {
+          if (out.length >= countNeeded) break;
+          if (!r || !r.simp || used.has(r.simp)) continue;
+          used.add(r.simp);
+          out.push(r);
+        }
+      };
+
+      // Priority 1: Same phonetic series within freq range
+      pushFrom(allPoolRows.filter(r => r.root === targetRow.root && r.freqNum >= quizState.freqMin && r.freqNum <= quizState.freqMax));
+      // Priority 2: Same phonetic series (any non-PASS)
+      const sameGrp = appState.groupMap[targetRow.root];
+      if (sameGrp && Array.isArray(sameGrp.rows)) {
+        pushFrom(sameGrp.rows.filter(r => !r.isPass && r.simp && !used.has(r.simp)).map(r => Object.assign({ root: sameGrp.root, freqNum: parseFloat(r.usage) || 5 }, r)));
+      }
+      // Priority 3: Other reviewed series within selected freq range
+      pushFrom(allPoolRows.filter(r => r.root !== targetRow.root && r.freqNum >= quizState.freqMin && r.freqNum <= quizState.freqMax));
+      // Priority 4: Any other reviewed non-PASS rows
+      pushFrom(allPoolRows);
+      // Priority 5: Any non-PASS rows in main sheet if N is very large (e.g., 30)
+      if (out.length < countNeeded) {
+        const extra = [];
+        for (const g of appState.groups) {
+          for (const r of g.rows) {
+            if (!r.isPass && r.simp && !used.has(r.simp)) extra.push(Object.assign({ root: g.root, freqNum: parseFloat(r.usage) || 5 }, r));
+          }
+        }
+        pushFrom(extra);
+      }
+      return out.slice(0, countNeeded);
+    }
+
+    /* ----- Pinyin Tone Manipulation (for Tone Trap Quiz, up to 30 choices) ----- */
+    const TONE_VOWEL_MAP = {
+      a: ["ā", "á", "ǎ", "à", "a"],
+      e: ["ē", "é", "ě", "è", "e"],
+      i: ["ī", "í", "ǐ", "ì", "i"],
+      o: ["ō", "ó", "ǒ", "ò", "o"],
+      u: ["ū", "ú", "ǔ", "ù", "u"],
+      ü: ["ǖ", "ǘ", "ǚ", "ǜ", "ü"]
+    };
+    const TONE_REV_MAP = {};
+    Object.keys(TONE_VOWEL_MAP).forEach(base => {
+      TONE_VOWEL_MAP[base].forEach((ch, idx) => {
+        if (idx < 4) TONE_REV_MAP[ch] = { base, tone: idx + 1 };
+      });
+    });
+
+    function stripToneSingleSyllable(syl) {
+      let plain = "";
+      let tone = 5;
+      for (const ch of String(syl || "").toLowerCase()) {
+        if (TONE_REV_MAP[ch]) {
+          plain += TONE_REV_MAP[ch].base;
+          tone = TONE_REV_MAP[ch].tone;
+        } else if (ch === "v") {
+          plain += "ü";
+        } else if (/[a-zü]/.test(ch)) {
+          plain += ch;
+        }
+      }
+      return { plain, tone };
+    }
+
+    function applyToneToSyllable(plain, tone) {
+      if (!plain || tone < 1 || tone > 4) return plain;
+      const chars = Array.from(plain);
+      let targetIdx = -1;
+      const aIdx = chars.indexOf("a");
+      const eIdx = chars.indexOf("e");
+      if (aIdx !== -1) targetIdx = aIdx;
+      else if (eIdx !== -1) targetIdx = eIdx;
+      else if (plain.includes("ou")) targetIdx = plain.indexOf("o");
+      else {
+        for (let i = chars.length - 1; i >= 0; i--) {
+          if (TONE_VOWEL_MAP[chars[i]]) { targetIdx = i; break; }
+        }
+      }
+      if (targetIdx === -1) return plain;
+      chars[targetIdx] = TONE_VOWEL_MAP[chars[targetIdx]][tone - 1];
+      return chars.join("");
+    }
+
+    function segmentPinyinWord(pyStr, expectedCount) {
+      const clean = String(pyStr || "").toLowerCase().replace(/[^a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü\s']/g, " ").trim();
+      if (!clean) return [];
+      const spaceParts = clean.split(/[\s']+/).filter(Boolean);
+      if (spaceParts.length === expectedCount) return spaceParts;
+
+      // Greedy syllable splitter for concatenated pinyin like "xiāoshòu"
+      const joined = spaceParts.join("");
+      const plainAll = Array.from(joined).map(c => TONE_REV_MAP[c] ? TONE_REV_MAP[c].base : c).join("");
+      const origChars = Array.from(joined);
+      const sylRe = /^(zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(iang|iong|uang|iao|ian|ing|ang|eng|ong|uai|uan|van|üan|ai|ei|ui|ao|ou|iu|ie|üe|ve|er|an|en|in|un|ün|vn|ia|ua|uo|a|o|e|i|u|ü)/;
+      const out = [];
+      let pos = 0;
+      while (pos < plainAll.length) {
+        const sub = plainAll.slice(pos);
+        const m = sub.match(sylRe);
+        if (!m) break;
+        let len = m[0].length;
+        // Adjust trailing n/g ambiguity if next char is a vowel (e.g., "fangan" -> fang+an or fan+gan)
+        if (len > 1 && pos + len < plainAll.length) {
+          const lastCh = m[0][len - 1];
+          const nextCh = plainAll[pos + len];
+          if ((lastCh === "n" || lastCh === "g") && "aeoüi".includes(nextCh)) {
+            if (lastCh === "g" && m[0].endsWith("ng")) len -= 1;
+            else if (lastCh === "n") len -= 1;
+          }
+        }
+        out.push(origChars.slice(pos, pos + len).join(""));
+        pos += len;
+      }
+      return out.length === expectedCount ? out : [];
+    }
+
+    function mutateConfusableSyllable(plain) {
+      const swaps = [
+        [/^zh/, "z"], [/^z(?!h)/, "zh"],
+        [/^ch/, "c"], [/^c(?!h)/, "ch"],
+        [/^sh/, "s"], [/^s(?!h)/, "sh"],
+        [/ing$/, "in"], [/in$/, "ing"],
+        [/eng$/, "en"], [/en$/, "eng"],
+        [/ang$/, "an"], [/an$/, "ang"],
+        [/^n/, "l"], [/^l/, "n"],
+        [/^f/, "h"], [/^h/, "f"],
+        [/^j/, "q"], [/^q/, "j"], [/^x/, "s"]
+      ];
+      const out = [];
+      for (const [re, rep] of swaps) {
+        if (re.test(plain)) {
+          const mut = plain.replace(re, rep);
+          if (mut && mut !== plain) out.push(mut);
+        }
+      }
+      return out;
+    }
+
+    function generateToneDistractors(word, correctPy, countNeeded) {
+      const hanziLen = (word.match(/[\u4E00-\u9FFF\u3400-\u4DBF]/g) || []).length;
+      if (hanziLen < 2 || hanziLen > 4) return null;
+      const syls = segmentPinyinWord(correctPy, hanziLen);
+      if (syls.length !== hanziLen) return null;
+
+      const parsed = syls.map(stripToneSingleSyllable);
+      const exactJoined = parsed.map(p => applyToneToSyllable(p.plain, p.tone)).join(" ");
+      const seen = new Set([exactJoined]);
+      const pureToneCands = [];
+
+      // Enumerate pure tone combinations (capped for 3~4 char words)
+      const recurse = (idx, acc) => {
+        if (pureToneCands.length >= 90) return;
+        if (idx === parsed.length) {
+          const str = acc.join(" ");
+          if (!seen.has(str)) {
+            seen.add(str);
+            pureToneCands.push(str);
+          }
+          return;
+        }
+        const tones = shuffleArr([1, 2, 3, 4]);
+        for (const t of tones) {
+          acc.push(applyToneToSyllable(parsed[idx].plain, t));
+          recurse(idx + 1, acc);
+          acc.pop();
+        }
+      };
+      recurse(0, []);
+
+      const result = shuffleArr(pureToneCands).slice(0, countNeeded);
+
+      // If N > 16 on 2-char word, add confusable initial/final + shifted tone distractors
+      if (result.length < countNeeded) {
+        const extra = [];
+        for (let i = 0; i < parsed.length; i++) {
+          const muts = mutateConfusableSyllable(parsed[i].plain);
+          for (const mPlain of muts) {
+            for (let t = 1; t <= 4; t++) {
+              const copy = parsed.map((p, idx) => idx === i ? applyToneToSyllable(mPlain, t) : applyToneToSyllable(p.plain, p.tone));
+              const str = copy.join(" ");
+              if (!seen.has(str)) {
+                seen.add(str);
+                extra.push(str);
+              }
+            }
+          }
+        }
+        shuffleArr(extra).forEach(s => { if (result.length < countNeeded) result.push(s); });
+      }
+
+      return { exact: exactJoined, distractors: result };
+    }
+
+    /* ----- Question Generators for All 5 Types ----- */
+    function generateSentenceQuestion(targets, allPoolRows, N) {
+      const cands = [];
+      for (const r of targets) {
+        const itemKey = r.simp;
+        if (isExcludedItem("sentence", itemKey)) continue;
+        const sentList = [];
+        // 1) User's reviewed examples containing this char
+        for (const ex of appState.reviewedExamples) {
+          if (ex && ex.example && ex.example.includes(r.simp)) {
+            sentList.push({ zh: ex.example, ko: ex.translation || "", fromUser: true });
+          }
+        }
+        // 2) Series row's G열 sentence(s)
+        if (r.sentence && r.sentence !== "-") {
+          const parts = String(r.sentence).split(" / ").map(s => s.trim()).filter(Boolean);
+          for (const p of parts) {
+            let zh = p, ko = "";
+            const m = p.match(/^(.*?)\s*[(\（]([^)\）]*[\uAC00-\uD7A3][^)\）]*)[)\）]\s*$/);
+            if (m) { zh = m[1].trim(); ko = m[2].trim(); }
+            if (zh && zh.includes(r.simp) && zh.length >= 4) {
+              sentList.push({ zh, ko, fromUser: false });
+            }
+          }
+        }
+        if (sentList.length) {
+          cands.push({ row: r, itemKey, sentList });
+        }
+      }
+      if (!cands.length) return null;
+
+      const picked = weightedPick(cands, c => getStatWeight(`sentence:${c.itemKey}`));
+      const sentObj = picked.sentList[Math.floor(Math.random() * picked.sentList.length)];
+      const distractors = buildDistractorRows(picked.row, N - 1, allPoolRows);
+      const options = shuffleArr([picked.row].concat(distractors)).map(row => ({
+        key: row.simp,
+        label: row.simp,
+        display: row.display,
+        pinyin: row.pinyin || "-",
+        gloss: sanitizeMeaningNoRadical(row.meaning),
+        words: row.words && row.words !== "-" ? row.words : "",
+        row,
+        isCorrect: row.simp === picked.row.simp
+      }));
+
+      return {
+        baseType: "sentence",
+        excludeBucket: "sentence",
+        statKey: `sentence:${picked.itemKey}`,
+        targetRow: picked.row,
+        sentenceZh: sentObj.zh,
+        sentenceKo: sentObj.ko,
+        options,
+        graded: false,
+        pickedKey: null,
+        inspectedKeys: new Set()
+      };
+    }
+
+    function generateWordQuestion(targets, allPoolRows, N) {
+      const cands = [];
+      for (const r of targets) {
+        const pairs = parseRowWordPairs(r);
+        for (const p of pairs) {
+          if (!p.word.includes(r.simp) || p.word.length < 2 || !p.gloss) continue;
+          const itemKey = `${r.simp}:${p.word}`;
+          if (isExcludedItem("word", itemKey)) continue;
+          cands.push({ row: r, pair: p, itemKey, polyseme: isRowPolyseme(r) });
+        }
+      }
+      if (!cands.length) return null;
+
+      // Boost polysemes (다의어) weight in 예시 단어 빈칸
+      const picked = weightedPick(cands, c => getStatWeight(`word:${c.itemKey}`) * (c.polyseme ? 1.8 : 1.0));
+      const distractors = buildDistractorRows(picked.row, N - 1, allPoolRows);
+      const options = shuffleArr([picked.row].concat(distractors)).map(row => ({
+        key: row.simp,
+        label: row.simp,
+        display: row.display,
+        pinyin: row.pinyin || "-",
+        gloss: sanitizeMeaningNoRadical(row.meaning),
+        words: row.words && row.words !== "-" ? row.words : "",
+        row,
+        isCorrect: row.simp === picked.row.simp,
+        excludeKey: row.simp === picked.row.simp ? picked.itemKey : `${row.simp}:${(parseRowWordPairs(row)[0] || {}).word || row.simp}`
+      }));
+
+      return {
+        baseType: "word",
+        excludeBucket: "word",
+        statKey: `word:${picked.itemKey}`,
+        itemKey: picked.itemKey,
+        targetRow: picked.row,
+        word: picked.pair.word,
+        wordPinyin: picked.pair.pinyin,
+        wordGloss: picked.pair.gloss,
+        options,
+        graded: false,
+        pickedKey: null,
+        inspectedKeys: new Set()
+      };
+    }
+
+    function generateMatchQuestion(targets, allPoolRows, N) {
+      const sub = quizState.matchSubMode;
+      if (sub === "match_py") {
+        const avail = targets.filter(r => r.pinyin && r.pinyin !== "-" && !isExcludedItem("match_py", r.simp));
+        if (avail.length < 2) return null;
+        const anchor = weightedPick(avail, r => getStatWeight(`match_py:${r.simp}`));
+        const pairRows = [anchor];
+        const used = new Set([anchor.simp]);
+        // Same phonetic series first, then other reviewed targets in freq range
+        const sameFirst = shuffleArr(avail.filter(r => r.root === anchor.root && !used.has(r.simp)));
+        const others = shuffleArr(avail.filter(r => r.root !== anchor.root && !used.has(r.simp)));
+        for (const r of sameFirst.concat(others)) {
+          if (pairRows.length >= N) break;
+          used.add(r.simp);
+          pairRows.push(r);
+        }
+        const pairs = pairRows.map((r, idx) => ({
+          id: "p_" + idx,
+          itemKey: r.simp,
+          leftText: r.display,
+          rightText: r.pinyin,
+          matchNorm: String(r.pinyin || "").split(/[,，/／;；]+/)[0].trim().toLowerCase(),
+          row: r,
+          matched: false,
+          hadMistake: false
+        }));
+        return {
+          baseType: "match",
+          subMode: "match_py",
+          excludeBucket: "match_py",
+          statKey: `match_py:${anchor.simp}`,
+          pairs,
+          leftOrder: shuffleArr(pairs.map(p => p.id)),
+          rightOrder: shuffleArr(pairs.map(p => p.id)),
+          selLeft: null,
+          selRight: null,
+          graded: false
+        };
+      } else {
+        // match_wd: complete example words <-> Korean glosses
+        const allPairs = [];
+        const seenWord = new Set();
+        for (const r of targets) {
+          for (const p of parseRowWordPairs(r)) {
+            if (!p.gloss || seenWord.has(p.word)) continue;
+            const itemKey = `${r.simp}:${p.word}`;
+            if (isExcludedItem("match_wd", itemKey)) continue;
+            seenWord.add(p.word);
+            allPairs.push({ row: r, word: p.word, gloss: p.gloss, pinyin: p.pinyin, itemKey });
+          }
+        }
+        if (allPairs.length < 2) return null;
+        const anchor = weightedPick(allPairs, x => getStatWeight(`match_wd:${x.itemKey}`));
+        const picked = [anchor];
+        const usedWords = new Set([anchor.word]);
+        const sameSeries = shuffleArr(allPairs.filter(x => x.row.root === anchor.row.root && !usedWords.has(x.word)));
+        const otherSeries = shuffleArr(allPairs.filter(x => x.row.root !== anchor.row.root && !usedWords.has(x.word)));
+        for (const x of sameSeries.concat(otherSeries)) {
+          if (picked.length >= N) break;
+          usedWords.add(x.word);
+          picked.push(x);
+        }
+        const pairs = picked.map((x, idx) => ({
+          id: "p_" + idx,
+          itemKey: x.itemKey,
+          leftText: x.gloss,
+          rightText: x.word,
+          pinyin: x.pinyin,
+          matchNorm: x.gloss.toLowerCase(),
+          row: x.row,
+          matched: false,
+          hadMistake: false
+        }));
+        return {
+          baseType: "match",
+          subMode: "match_wd",
+          excludeBucket: "match_wd",
+          statKey: `match_wd:${anchor.itemKey}`,
+          pairs,
+          leftOrder: shuffleArr(pairs.map(p => p.id)),
+          rightOrder: shuffleArr(pairs.map(p => p.id)),
+          selLeft: null,
+          selRight: null,
+          graded: false
+        };
+      }
+    }
+
+    function generateToneQuestion(targets, allPoolRows, N) {
+      const cands = [];
+      for (const r of targets) {
+        for (const p of parseRowWordPairs(r)) {
+          const hLen = (p.word.match(/[\u4E00-\u9FFF\u3400-\u4DBF]/g) || []).length;
+          if (hLen < 2 || hLen > 4 || !p.pinyin) continue;
+          const itemKey = `${r.simp}:${p.word}`;
+          if (isExcludedItem("tone", itemKey)) continue;
+          cands.push({ row: r, pair: p, itemKey });
+        }
+      }
+      if (!cands.length) return null;
+
+      for (let tries = 0; tries < 8; tries++) {
+        const picked = weightedPick(cands, c => getStatWeight(`tone:${c.itemKey}`));
+        const gen = generateToneDistractors(picked.pair.word, picked.pair.pinyin, N - 1);
+        if (gen && gen.exact && gen.distractors.length >= 1) {
+          const opts = shuffleArr(
+            [{ key: gen.exact, label: gen.exact, isCorrect: true, row: picked.row, excludeKey: picked.itemKey }]
+            .concat(gen.distractors.map(d => ({ key: d, label: d, isCorrect: false, row: picked.row })))
+          );
+          return {
+            baseType: "tone",
+            excludeBucket: "tone",
+            statKey: `tone:${picked.itemKey}`,
+            itemKey: picked.itemKey,
+            targetRow: picked.row,
+            word: picked.pair.word,
+            wordGloss: picked.pair.gloss,
+            correctPinyin: gen.exact,
+            options: opts,
+            graded: false,
+            pickedKey: null,
+            inspectedKeys: new Set()
+          };
+        }
+      }
+      return null;
+    }
+
+    function generateMeaningQuestion(targets, allPoolRows, N) {
+      const cands = targets.filter(r => !isExcludedItem("meaning", r.simp) && ((r.meaning && r.meaning !== "-") || _quizPackMem.has(r.simp)));
+      if (!cands.length) return null;
+
+      // Prefer characters that already have AI paraphrased pack meanings if any exist
+      const withPack = cands.filter(r => _quizPackMem.has(r.simp) && (_quizPackMem.get(r.simp).meanings || []).length > 0);
+      const poolToPick = withPack.length >= 3 ? withPack : cands;
+      const pickedRow = weightedPick(poolToPick, r => getStatWeight(`meaning:${r.simp}`));
+      const distractors = buildDistractorRows(pickedRow, N - 1, allPoolRows);
+
+      const pk = _quizPackMem.get(pickedRow.simp);
+      let promptGloss = "";
+      let isFallback = false;
+      if (pk && Array.isArray(pk.meanings) && pk.meanings.length) {
+        const idx = Math.floor(Math.random() * pk.meanings.length);
+        promptGloss = pk.meanings[idx];
+        // Polyseme overlap protection: if a distractor's gloss shares long keywords, include 2nd meaning
+        if (pk.meanings.length >= 2) {
+          const keywords = promptGloss.split(/[\s,·;()]+/).filter(w => w.length >= 2);
+          const hasOverlap = distractors.some(d => {
+            const dText = (_quizPackMem.get(d.simp)?.meanings || []).join(" ") + " " + (d.meaning || "");
+            return keywords.some(kw => dText.includes(kw));
+          });
+          if (hasOverlap) {
+            promptGloss = pk.meanings.slice(0, 2).join(" / ");
+          }
+        }
+      } else {
+        promptGloss = sanitizeMeaningNoRadical(pickedRow.meaning);
+        isFallback = true;
+      }
+
+      const options = shuffleArr([pickedRow].concat(distractors)).map(row => ({
+        key: row.simp,
+        label: row.simp,
+        display: row.display,
+        pinyin: row.pinyin || "-",
+        gloss: (_quizPackMem.get(row.simp)?.meanings || []).join(" / ") || sanitizeMeaningNoRadical(row.meaning),
+        words: row.words && row.words !== "-" ? row.words : "",
+        row,
+        isCorrect: row.simp === pickedRow.simp
+      }));
+
+      return {
+        baseType: "meaning",
+        excludeBucket: "meaning",
+        statKey: `meaning:${pickedRow.simp}`,
+        targetRow: pickedRow,
+        promptGloss,
+        isFallback,
+        options,
+        graded: false,
+        pickedKey: null,
+        inspectedKeys: new Set()
+      };
+    }
+
+    /* ----- Render & Interaction ----- */
+    function renderQuizPage() {
+      syncQuizControlsUi();
+      updateQuizPoolBadges();
+      if (!quizState.currentQ) {
+        dealNextQuizQuestion(false);
+      } else {
+        renderCurrentQuizCard();
+      }
+    }
+
+    function dealNextQuizQuestion(isReplace) {
+      const pool = getReviewedSeriesPool();
+      const targets = pool.rows.filter(r => {
+        if (COMMON_HANZI.has(r.simp)) return false;
+        if (quizState.starOnly && !r.isStar && !appState.reviewedChars.has(r.simp)) return false;
+        return r.freqNum >= quizState.freqMin && r.freqNum <= quizState.freqMax;
+      });
+
+      const stage = document.getElementById("quizStage");
+      cleanupStrokeBoxes(stage);
+
+      if (!pool.rows.length) {
+        quizState.currentQ = null;
+        if (stage) {
+          stage.innerHTML = `<div class="nv-grouped-list"><div class="nv-empty"><div class="nv-empty-title">복습 완료 한자가 없습니다</div><div class="nv-empty-sub">복습 탭에서 예문을 완료하면 해당 해성계 한자들이 자동으로 퀴즈 풀에 들어옵니다.</div></div></div>`;
+        }
+        return;
+      }
+
+      if (!targets.length) {
+        quizState.currentQ = null;
+        if (stage) {
+          stage.innerHTML = `<div class="nv-grouped-list"><div class="nv-empty"><div class="nv-empty-title">선택한 조건에 맞는 한자가 없습니다</div><div class="nv-empty-sub">빈도 범위(${quizState.freqMin}~${quizState.freqMax})나 '★ 등록만' 필터를 넓혀 보세요.</div></div></div>`;
+        }
+        return;
+      }
+
+      const N = quizState.choiceCount;
+      const tryTypes = shuffleArr(quizState.activeTypes);
+      let q = null;
+      for (const t of tryTypes) {
+        if (t === "sentence") q = generateSentenceQuestion(targets, pool.rows, N);
+        else if (t === "word") q = generateWordQuestion(targets, pool.rows, N);
+        else if (t === "match") q = generateMatchQuestion(targets, pool.rows, N);
+        else if (t === "tone") q = generateToneQuestion(targets, pool.rows, N);
+        else if (t === "meaning") q = generateMeaningQuestion(targets, pool.rows, N);
+        if (q) break;
+      }
+
+      if (!q) {
+        quizState.currentQ = null;
+        const onlySent = quizState.activeTypes.length === 1 && quizState.activeTypes[0] === "sentence";
+        const hint = onlySent
+          ? "선택한 빈도 범위에는 예문이 부족합니다. 위에서 [단어 빈칸]이나 [짝짓기]를 켜보세요."
+          : "선택한 유형·빈도에서 출제할 수 있는 문제가 부족합니다. 필터를 조정하거나 제외 목록을 확인해 보세요.";
+        if (stage) {
+          stage.innerHTML = `<div class="nv-grouped-list"><div class="nv-empty"><div class="nv-empty-title">출제 가능한 문제 없음</div><div class="nv-empty-sub">${esc(hint)}</div></div></div>`;
+        }
+        return;
+      }
+
+      quizState.currentQ = q;
+      if (q.statKey) {
+        quizState.recentKeys.push(q.statKey);
+        if (quizState.recentKeys.length > 15) quizState.recentKeys.shift();
+      }
+      renderCurrentQuizCard();
+    }
+
+    function renderBlankedHtml(text, targetRow, graded, isRight) {
+      const chs = Array.isArray(targetRow.chars) && targetRow.chars.length ? targetRow.chars : [targetRow.simp];
+      const set = new Set(chs);
+      return Array.from(String(text || "")).map(ch => {
+        if (!set.has(ch)) return esc(ch);
+        if (!graded) return `<span class="nv-quiz-blank">□</span>`;
+        return `<span class="nv-quiz-blank ${isRight ? "is-filled-right" : "is-filled-wrong"}">${esc(ch)}</span>`;
+      }).join("");
+    }
+
+    function renderCurrentQuizCard() {
+      const stage = document.getElementById("quizStage");
+      const q = quizState.currentQ;
+      if (!stage || !q) return;
+      cleanupStrokeBoxes(stage);
+
+      if (q.baseType === "match") {
+        renderMatchQuizCard(stage, q);
+        return;
+      }
+
+      const typeLabel = QUIZ_TYPES_META[q.baseType]?.label || q.baseType;
+      const isRight = q.graded && q.options.some(o => o.key === q.pickedKey && o.isCorrect);
+      const isDense = q.options.length >= 7 && q.options.length <= 12;
+      const isUltra = q.options.length >= 13;
+      const isTone = q.baseType === "tone";
+      const gridClass = isUltra ? "is-ultra" : (isDense ? "is-dense" : (isTone && q.options.length <= 4 ? "is-single-col" : ""));
+
+      let promptHtml = "";
+      if (q.baseType === "sentence") {
+        promptHtml = `
+          <div class="nv-quiz-prompt-zh">${renderBlankedHtml(q.sentenceZh, q.targetRow, q.graded, isRight)}</div>
+          ${q.graded && q.sentenceKo ? `<div class="nv-quiz-revealed-trans">${esc(q.sentenceKo)}</div>` : ""}
+        `;
+      } else if (q.baseType === "word") {
+        promptHtml = `
+          <div class="nv-quiz-prompt-word">${renderBlankedHtml(q.word, q.targetRow, q.graded, isRight)}</div>
+          <div class="nv-quiz-prompt-gloss">${esc(q.wordGloss)}</div>
+          ${q.graded && q.wordPinyin ? `<div class="nv-pinyin" style="margin-top:4px;font-size:13px;color:var(--nv-accent);">${esc(q.wordPinyin)}</div>` : ""}
+        `;
+      } else if (q.baseType === "tone") {
+        promptHtml = `
+          <div class="nv-quiz-prompt-word">${esc(q.word)}</div>
+          ${q.graded ? `<div class="nv-quiz-prompt-gloss">${esc(q.wordGloss || "")}</div>` : `<div style="font-size:12.5px;color:var(--nv-label-tertiary);">정확한 병음·성조 조합을 고르세요</div>`}
+        `;
+      } else if (q.baseType === "meaning") {
+        promptHtml = `
+          <div class="nv-quiz-prompt-gloss">${esc(q.promptGloss)}</div>
+        `;
+      }
+
+      const optsHtml = q.options.map((opt, idx) => {
+        let cls = "nv-quiz-opt";
+        if (q.graded) {
+          if (opt.isCorrect) cls += " is-correct";
+          else if (opt.key === q.pickedKey) cls += " is-wrong";
+          else cls += " is-dimmed";
+          if (q.inspectedKeys && q.inspectedKeys.has(opt.key)) cls += " is-inspected";
+        }
+        const exKey = opt.excludeKey || opt.key;
+        const alreadyEx = isExcludedItem(q.excludeBucket, exKey);
+        const showInlineSub = q.graded && !isDense && !isUltra && !isTone;
+        const subHtml = showInlineSub ? `
+          <div class="nv-quiz-opt-sub" onclick="event.stopPropagation()">
+            <div class="nv-quiz-opt-sub-head">
+              <span class="nv-pinyin" style="color:var(--nv-label-primary);">${esc(opt.pinyin)}</span>
+              <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" title="이 유형에서 제외" aria-label="이 유형에서 제외" onclick="excludeQuizItemFromBtn(event, '${esc(q.excludeBucket)}', '${esc(exKey).replace(/'/g, "\\'")}', '${esc(opt.label).replace(/'/g, "\\'")}', this)">−</button>
+            </div>
+            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(opt.gloss)}</div>
+            ${opt.words ? `<div class="nv-zh-simp" style="color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(opt.words)}</div>` : ""}
+          </div>
+        ` : "";
+
+        return `
+          <div class="${cls}" role="button" tabindex="0" onclick="handleQuizOptionTap(${idx})">
+            <div class="nv-quiz-opt-main ${isTone ? "is-pinyin" : ""}">${esc(opt.label)}</div>
+            ${subHtml}
+          </div>
+        `;
+      }).join("");
+
+      // In-Place Compare Strip (always for 정답 stroke box + for dense/ultra/tone details)
+      let compareHtml = "";
+      if (q.graded) {
+        const focusOpts = [];
+        const rightOpt = q.options.find(o => o.isCorrect);
+        const wrongOpt = (!isRight && q.pickedKey) ? q.options.find(o => o.key === q.pickedKey) : null;
+        if (isTone) {
+          const exKey = q.itemKey;
+          const alreadyEx = isExcludedItem("tone", exKey);
+          compareHtml = `
+            <div class="nv-quiz-compare-list">
+              <div class="nv-quiz-compare-row ${isRight ? "is-right" : "is-wrong"}">
+                <div class="nv-stroke-box" data-char="${esc(q.targetRow.simp)}" onclick="tapStrokeBox(event, this)">
+                  <span class="nv-stroke-glyph nv-zh-simp">${esc(q.targetRow.simp)}</span>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong class="nv-zh-simp" style="font-size:17px;">${esc(q.word)}</strong>
+                    <span class="nv-pinyin" style="color:var(--nv-system-green);font-size:14px;">${esc(q.correctPinyin)}</span>
+                  </div>
+                  <div style="font-size:13px;color:var(--nv-label-secondary);margin-top:3px;">${esc(q.wordGloss || "")}</div>
+                </div>
+                <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" title="성조 함정에서 제외" onclick="excludeQuizItemFromBtn(event, 'tone', '${esc(exKey).replace(/'/g, "\\'")}', '${esc(q.word).replace(/'/g, "\\'")}', this)">−</button>
+              </div>
+            </div>
+          `;
+        } else {
+          if (rightOpt) focusOpts.push({ opt: rightOpt, tone: "is-right", tag: "정답" });
+          if (wrongOpt) focusOpts.push({ opt: wrongOpt, tone: "is-wrong", tag: "내 선택" });
+          if (q.inspectedKeys && q.inspectedKeys.size) {
+            q.options.forEach(o => {
+              if (q.inspectedKeys.has(o.key) && (!rightOpt || o.key !== rightOpt.key) && (!wrongOpt || o.key !== wrongOpt.key)) {
+                focusOpts.push({ opt: o, tone: "", tag: "확인" });
+              }
+            });
+          }
+          const tapHint = (isDense || isUltra) ? `<div style="font-size:11.5px;color:var(--nv-label-tertiary);margin-top:8px;">다른 보기를 탭하면 아래에 뜻과 제외(−) 버튼이 펼쳐집니다.</div>` : "";
+          compareHtml = tapHint + `<div class="nv-quiz-compare-list">` + focusOpts.map(({ opt, tone, tag }) => {
+            const exKey = opt.excludeKey || opt.key;
+            const alreadyEx = isExcludedItem(q.excludeBucket, exKey);
+            return `
+              <div class="nv-quiz-compare-row ${tone}">
+                <div class="nv-stroke-box ${tone === "is-right" ? "is-quiz-answer-stroke" : ""}" data-char="${esc(opt.row.simp)}" onclick="tapStrokeBox(event, this)">
+                  <span class="nv-stroke-glyph nv-zh-simp">${esc(opt.row.simp)}</span>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="nv-match-tag">${esc(tag)}</span>
+                    <strong class="nv-zh-simp" style="font-size:16px;">${esc(opt.display)}</strong>
+                    <span class="nv-pinyin" style="color:var(--nv-label-secondary);font-size:13px;">${esc(opt.pinyin)}</span>
+                    <span style="font-size:11.5px;color:var(--nv-label-tertiary);">성부 ${esc(opt.row.root)} · 빈도 ${esc(opt.row.usage || "-")}</span>
+                  </div>
+                  <div style="font-size:13px;color:var(--nv-label-primary);margin-top:3px;line-height:1.45;">${esc(opt.gloss)}</div>
+                  ${opt.words ? `<div class="nv-zh-simp" style="font-size:12.5px;color:var(--nv-label-tertiary);margin-top:2px;">예시: ${esc(opt.words)}</div>` : ""}
+                </div>
+                <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" title="이 유형에서 제외" onclick="excludeQuizItemFromBtn(event, '${esc(q.excludeBucket)}', '${esc(exKey).replace(/'/g, "\\'")}', '${esc(opt.label).replace(/'/g, "\\'")}', this)">−</button>
+              </div>
+            `;
+          }).join("") + `</div>`;
+        }
+      }
+
+      const fallbackTag = q.isFallback ? `<span class="nv-quiz-fallback-tag">오프라인 기본 뜻 · 팩 권장</span>` : "";
+
+      stage.innerHTML = `
+        <div class="nv-quiz-card">
+          <div class="nv-quiz-card-top">
+            <span class="nv-quiz-type-badge">${esc(typeLabel)} · ${q.options.length}지선다</span>
+            ${fallbackTag}
+          </div>
+          <div class="nv-quiz-prompt-box">${promptHtml}</div>
+          <div class="nv-quiz-opts ${gridClass}">${optsHtml}</div>
+          ${compareHtml}
+          <div class="nv-quiz-footer-bar">
+            <button type="button" class="nv-btn-plain" style="color:var(--nv-label-tertiary);" onclick="dealNextQuizQuestion(true)">건너뛰기</button>
+            ${q.graded
+              ? `<button type="button" class="nv-btn nv-btn-filled" style="min-width:136px;" onclick="dealNextQuizQuestion(false)">다음 문제</button>`
+              : `<span style="font-size:12px;color:var(--nv-label-tertiary);">성부 ${esc(q.targetRow.root)} · 빈도 ${esc(q.targetRow.usage || "-")}</span>`
+            }
+          </div>
+        </div>
+      `;
+
+      if (q.graded) {
+        attachStrokeObserver(stage);
+        if (appState.strokeAuto) {
+          const ansBox = stage.querySelector(".nv-quiz-compare-row .nv-stroke-box[data-char]");
+          if (ansBox) setTimeout(() => runStrokeOnBox(ansBox, true), 80);
+        }
+      }
+    }
+
+    function handleQuizOptionTap(idx) {
+      const q = quizState.currentQ;
+      if (!q || !q.options || !q.options[idx]) return;
+      const opt = q.options[idx];
+      if (!q.graded) {
+        q.graded = true;
+        q.pickedKey = opt.key;
+        recordQuizResult(q.statKey, Boolean(opt.isCorrect));
+        renderCurrentQuizCard();
+      } else if (q.baseType !== "tone") {
+        // After grading on dense/ultra grids, tapping any option toggles its comparison row
+        if (!q.inspectedKeys) q.inspectedKeys = new Set();
+        if (q.inspectedKeys.has(opt.key)) q.inspectedKeys.delete(opt.key);
+        else q.inspectedKeys.add(opt.key);
+        renderCurrentQuizCard();
+      }
+    }
+
+    /* ----- N x N Matching Render & Interaction ----- */
+    function renderMatchQuizCard(stage, q) {
+      const isPyMode = q.subMode === "match_py";
+      const subLabel = isPyMode ? "짝짓기 · 한자↔병음" : "짝짓기 · 단어↔뜻";
+      const remaining = q.pairs.filter(p => !p.matched).length;
+
+      if (q.graded || remaining === 0) {
+        q.graded = true;
+        const rowsHtml = q.pairs.map(p => {
+          const alreadyEx = isExcludedItem(q.excludeBucket, p.itemKey);
+          return `
+            <div class="nv-quiz-match-done-row ${p.hadMistake ? "had-mistake" : ""}">
+              <div class="nv-stroke-box" style="width:38px;height:38px;" data-char="${esc(p.row.simp)}" onclick="tapStrokeBox(event, this)">
+                <span class="nv-stroke-glyph nv-zh-simp" style="font-size:21px;">${esc(p.row.simp)}</span>
+              </div>
+              <div class="${isPyMode ? "nv-zh-simp" : ""}" style="font-size:${isPyMode ? "18px" : "13px"};font-weight:${isPyMode ? "700" : "500"};line-height:1.4;">${esc(p.leftText)}</div>
+              <div class="${isPyMode ? "nv-pinyin" : "nv-zh-simp"}" style="font-size:${isPyMode ? "13.5px" : "16px"};font-weight:700;text-align:right;">
+                ${esc(p.rightText)}
+                ${!isPyMode && p.pinyin ? `<div class="nv-pinyin" style="font-size:11px;font-weight:500;color:var(--nv-label-tertiary);">${esc(p.pinyin)}</div>` : ""}
+              </div>
+              <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" title="이 유형에서 제외" onclick="excludeQuizItemFromBtn(event, '${esc(q.excludeBucket)}', '${esc(p.itemKey).replace(/'/g, "\\'")}', '${esc(isPyMode ? p.leftText : p.rightText).replace(/'/g, "\\'")}', this)">−</button>
+            </div>
+          `;
+        }).join("");
+
+        const perfectCount = q.pairs.filter(p => !p.hadMistake).length;
+        stage.innerHTML = `
+          <div class="nv-quiz-card">
+            <div class="nv-quiz-card-top">
+              <span class="nv-quiz-type-badge">${esc(subLabel)} 완료 (${perfectCount}/${q.pairs.length} 한 번에 정답)</span>
+            </div>
+            <div class="nv-quiz-match-done-list">${rowsHtml}</div>
+            <div class="nv-quiz-footer-bar">
+              <span style="font-size:12px;color:var(--nv-label-tertiary);">초록: 1회 정답 · 주황: 오답 이력</span>
+              <button type="button" class="nv-btn nv-btn-filled" style="min-width:136px;" onclick="dealNextQuizQuestion(false)">다음 문제</button>
+            </div>
+          </div>
+        `;
+        attachStrokeObserver(stage);
+        if (appState.strokeAuto) {
+          const firstBox = stage.querySelector(".nv-stroke-box[data-char]");
+          if (firstBox) setTimeout(() => runStrokeOnBox(firstBox, true), 80);
+        }
+        return;
+      }
+
+      const byId = new Map(q.pairs.map(p => [p.id, p]));
+      const leftHtml = q.leftOrder.map(id => {
+        const p = byId.get(id);
+        if (!p || p.matched) return "";
+        const sel = q.selLeft === id ? "is-selected" : "";
+        return `<button type="button" class="nv-quiz-match-card ${isPyMode ? "is-zh" : ""} ${sel}" data-side="L" data-pid="${id}" onclick="tapMatchCard('L', '${id}')">${esc(p.leftText)}</button>`;
+      }).join("");
+
+      const rightHtml = q.rightOrder.map(id => {
+        const p = byId.get(id);
+        if (!p || p.matched) return "";
+        const sel = q.selRight === id ? "is-selected" : "";
+        return `<button type="button" class="nv-quiz-match-card ${isPyMode ? "is-py" : "is-zh"} ${sel}" data-side="R" data-pid="${id}" onclick="tapMatchCard('R', '${id}')">${esc(p.rightText)}</button>`;
+      }).join("");
+
+      const isTall = remaining > 8;
+      stage.innerHTML = `
+        <div class="nv-quiz-card">
+          <div class="nv-quiz-card-top">
+            <span class="nv-quiz-type-badge">${esc(subLabel)} · 남은 ${remaining}/${q.pairs.length}쌍</span>
+            <button type="button" class="nv-btn-plain nv-btn-sm" onclick="toggleQuizMatchSubMode()">${isPyMode ? "단어↔뜻으로" : "한자↔병음으로"}</button>
+          </div>
+          <div class="nv-quiz-match-grid ${isTall ? "is-tall" : ""}">
+            <div class="nv-quiz-match-col">${leftHtml}</div>
+            <div class="nv-quiz-match-col">${rightHtml}</div>
+          </div>
+          <div class="nv-quiz-footer-bar">
+            <button type="button" class="nv-btn-plain" style="color:var(--nv-label-tertiary);" onclick="dealNextQuizQuestion(true)">새로 출제</button>
+            <span style="font-size:12px;color:var(--nv-label-tertiary);">맞힌 짝은 바로 사라집니다</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function tapMatchCard(side, pid) {
+      const q = quizState.currentQ;
+      if (!q || q.baseType !== "match" || q.graded) return;
+      if (side === "L") q.selLeft = (q.selLeft === pid) ? null : pid;
+      else q.selRight = (q.selRight === pid) ? null : pid;
+
+      if (!q.selLeft || !q.selRight) {
+        document.querySelectorAll("#quizStage .nv-quiz-match-card").forEach(btn => {
+          const s = btn.getAttribute("data-side");
+          const id = btn.getAttribute("data-pid");
+          btn.classList.toggle("is-selected", (s === "L" && q.selLeft === id) || (s === "R" && q.selRight === id));
+        });
+        return;
+      }
+
+      const pL = q.pairs.find(p => p.id === q.selLeft);
+      const pR = q.pairs.find(p => p.id === q.selRight);
+      const lId = q.selLeft;
+      const rId = q.selRight;
+      q.selLeft = null;
+      q.selRight = null;
+
+      if (!pL || !pR) return;
+      // Exact match OR homophone match (same pinyin in match_py, or identical gloss in match_wd)
+      const isMatch = (pL.id === pR.id) || (pL.matchNorm && pR.matchNorm && pL.matchNorm === pR.matchNorm);
+
+      const lBtn = document.querySelector(`#quizStage .nv-quiz-match-card[data-side="L"][data-pid="${lId}"]`);
+      const rBtn = document.querySelector(`#quizStage .nv-quiz-match-card[data-side="R"][data-pid="${rId}"]`);
+
+      if (isMatch) {
+        // If homophone swap occurred (pL.id !== pR.id), swap rightText/pinyin so both sides stay logically consistent
+        if (pL.id !== pR.id) {
+          const tmpRight = pL.rightText;
+          pL.rightText = pR.rightText;
+          pR.rightText = tmpRight;
+          const idxR1 = q.rightOrder.indexOf(pL.id);
+          const idxR2 = q.rightOrder.indexOf(pR.id);
+          if (idxR1 !== -1 && idxR2 !== -1) {
+            q.rightOrder[idxR1] = pR.id;
+            q.rightOrder[idxR2] = pL.id;
+          }
+        }
+        pL.matched = true;
+        recordQuizResult(`${q.excludeBucket}:${pL.itemKey}`, !pL.hadMistake);
+        if (lBtn) lBtn.classList.add("is-flash-right");
+        if (rBtn) rBtn.classList.add("is-flash-right");
+        setTimeout(() => {
+          if (quizState.currentQ === q) renderCurrentQuizCard();
+        }, 170);
+      } else {
+        pL.hadMistake = true;
+        pR.hadMistake = true;
+        if (lBtn) { lBtn.classList.remove("is-selected"); lBtn.classList.add("is-flash-wrong"); }
+        if (rBtn) { rBtn.classList.remove("is-selected"); rBtn.classList.add("is-flash-wrong"); }
+        setTimeout(() => {
+          lBtn?.classList.remove("is-flash-wrong");
+          rBtn?.classList.remove("is-flash-wrong");
+        }, 280);
+      }
+    }
+
+    /* ----- Independent Type-Based Exclusion & Restoration ----- */
+    function excludeQuizItemFromBtn(evt, bucket, itemKey, displayLabel, btnEl) {
+      if (evt) evt.stopPropagation();
+      if (!quizState.excluded[bucket]) quizState.excluded[bucket] = [];
+      const arr = quizState.excluded[bucket];
+      if (arr.includes(itemKey)) {
+        quizState.excluded[bucket] = arr.filter(x => x !== itemKey);
+        btnEl?.classList.remove("is-excluded");
+        persistQuizDataState(true);
+        showBanner(`[${displayLabel}] 출제 제외 해제됨`);
+        return;
+      }
+      arr.push(itemKey);
+      btnEl?.classList.add("is-excluded");
+      persistQuizDataState(true);
+      const bLabel = QUIZ_EXCLUDE_BUCKETS[bucket] || bucket;
+      showBanner(`[${displayLabel}] ${bLabel}에서 제외됨`, {
+        actionLabel: "실행 취소",
+        duration: 4200,
+        onAction: () => {
+          quizState.excluded[bucket] = (quizState.excluded[bucket] || []).filter(x => x !== itemKey);
+          btnEl?.classList.remove("is-excluded");
+          persistQuizDataState(true);
+          showBanner("제외 취소됨");
+        }
+      });
+    }
+
+    function openQuizExcludedSheet() {
+      const body = document.getElementById("quizExcludedBody");
+      if (!body) return;
+      const total = getQuizExcludedCount();
+      if (!total) {
+        body.innerHTML = `<div class="nv-empty"><div class="nv-empty-title">제외된 항목 없음</div><div class="nv-empty-sub">채점 후 각 항목 옆의 (−) 버튼으로 해당 유형에서만 제외할 수 있습니다.</div></div>`;
+      } else {
+        const blocks = [];
+        Object.keys(QUIZ_EXCLUDE_BUCKETS).forEach(bucket => {
+          const list = quizState.excluded[bucket] || [];
+          if (!list.length) return;
+          blocks.push(`
+            <div class="nv-section-label-row">
+              <span class="nv-section-label">${esc(QUIZ_EXCLUDE_BUCKETS[bucket])} (${list.length})</span>
+              <button type="button" class="nv-btn-plain nv-btn-sm" onclick="restoreQuizExcludeBucket('${esc(bucket)}')">전체 복원</button>
+            </div>
+            <div class="nv-grouped-list" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px;">
+              ${list.map(k => {
+                const label = k.includes(":") ? k.split(":").slice(1).join(":") : k;
+                return `<button type="button" class="nv-quiz-pill-toggle nv-zh-simp" onclick="restoreSingleQuizExclude('${esc(bucket)}', '${esc(k).replace(/'/g, "\\'")}')">${esc(label)} <span style="color:var(--nv-accent);font-weight:700;">↺</span></button>`;
+              }).join("")}
+            </div>
+          `);
+        });
+        body.innerHTML = blocks.join("");
+      }
+      document.getElementById("quizExcludedSheet")?.classList.add("is-open");
+    }
+
+    function closeQuizExcludedSheet() {
+      closeSheetById("quizExcludedSheet");
+    }
+
+    function restoreSingleQuizExclude(bucket, itemKey) {
+      quizState.excluded[bucket] = (quizState.excluded[bucket] || []).filter(x => x !== itemKey);
+      persistQuizDataState(true);
+      openQuizExcludedSheet();
+    }
+
+    function restoreQuizExcludeBucket(bucket) {
+      quizState.excluded[bucket] = [];
+      persistQuizDataState(true);
+      openQuizExcludedSheet();
+      showBanner(`${QUIZ_EXCLUDE_BUCKETS[bucket] || bucket} 제외 목록을 모두 복원했습니다.`);
+    }
+
+    /* ----- Offline Pack Manager (AI Paraphrased Meanings + Stroke JSON) ----- */
+    function openQuizPackSheet() {
+      renderQuizPackSheet();
+      document.getElementById("quizPackSheet")?.classList.add("is-open");
+    }
+
+    function closeQuizPackSheet() {
+      closeSheetById("quizPackSheet");
+    }
+
+    function renderQuizPackSheet(statusMsg, progressPct) {
+      const body = document.getElementById("quizPackBody");
+      if (!body) return;
+      const pool = getReviewedSeriesPool();
+      const totalChars = pool.rows.map(r => r.simp);
+      const aiDone = totalChars.filter(c => _quizPackMem.has(c)).length;
+      const strokeDone = totalChars.filter(c => _strokeCacheMem.has(c)).length;
+      const aiMissing = Math.max(0, totalChars.length - aiDone);
+      const strokeMissing = Math.max(0, totalChars.length - strokeDone);
+      const pct = typeof progressPct === "number" ? progressPct : (totalChars.length ? Math.round(((aiDone + strokeDone) / (totalChars.length * 2)) * 100) : 0);
+
+      body.innerHTML = `
+        <div class="nv-grouped-list" style="padding:14px;">
+          <div style="font-size:14px;font-weight:700;margin-bottom:6px;">복습 완료 해성계 캐시 현황</div>
+          <div style="font-size:13px;color:var(--nv-label-secondary);line-height:1.65;">
+            • 대상 한자: <strong class="nv-num">${totalChars.length}자</strong> (PASS 제외)<br/>
+            • AI 변형 뜻(부수 힌트 제거): <strong class="nv-num" style="color:var(--nv-accent);">${aiDone}</strong> / ${totalChars.length}자 ${aiMissing ? `(미완료 ${aiMissing}자)` : "✅"}<br/>
+            • 획순 데이터(HanziWriter): <strong class="nv-num" style="color:var(--nv-accent);">${strokeDone}</strong> / ${totalChars.length}자 ${strokeMissing ? `(미완료 ${strokeMissing}자)` : "✅"}
+          </div>
+          <div class="nv-quiz-pack-progress"><div class="nv-quiz-pack-fill" style="width:${Math.min(100, Math.max(0, pct))}%;"></div></div>
+          <div id="quizPackStatusText" style="font-size:12px;color:var(--nv-label-tertiary);min-height:18px;">${esc(statusMsg || (aiMissing === 0 && strokeMissing === 0 ? "모든 복습 완료 한자가 오프라인 준비 완료되었습니다." : "와이파이 연결 시 아래 버튼으로 미리 저장해 두면 비행기에서도 100% 작동합니다."))}</div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            ${_quizPackRunning
+              ? `<button type="button" class="nv-btn nv-btn-block" style="color:var(--nv-system-red);" onclick="abortQuizOfflinePack()">중지 (받은 만큼 저장됨)</button>`
+              : `<button type="button" class="nv-btn nv-btn-filled nv-btn-block" ${(aiMissing === 0 && strokeMissing === 0) ? "disabled" : ""} onclick="startQuizOfflinePackDownload()">오프라인 팩 받기 (AI ${aiMissing}자 · 획순 ${strokeMissing}자)</button>`
+            }
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--nv-label-tertiary);padding:0 4px;line-height:1.55;">
+          • 한 번 저장된 한자는 기기(IndexedDB)에 영구 보관되며, 다음엔 새로 추가된 한자만 이어받습니다.<br/>
+          • 팩을 받지 않아도 예문 빈칸·단어 빈칸·짝짓기·성조 함정은 로컬 캐시로 오프라인 실행됩니다.
+        </div>
+      `;
+    }
+
+    function abortQuizOfflinePack() {
+      _quizPackAbort = true;
+      const el = document.getElementById("quizPackStatusText");
+      if (el) el.textContent = "현재 배치 완료 후 중지합니다…";
+    }
+
+    async function startQuizOfflinePackDownload() {
+      if (_quizPackRunning) return;
+      if (navigator.onLine === false) {
+        showBanner("오프라인 상태에서는 팩을 받을 수 없습니다.");
+        return;
+      }
+      const pool = getReviewedSeriesPool();
+      const allChars = pool.rows.map(r => r.simp);
+      const aiMissing = allChars.filter(c => !_quizPackMem.has(c));
+      const strokeMissing = allChars.filter(c => !_strokeCacheMem.has(c));
+      const totalSteps = aiMissing.length + strokeMissing.length;
+      if (!totalSteps) {
+        renderQuizPackSheet("이미 모두 저장되어 있습니다.", 100);
+        return;
+      }
+
+      _quizPackRunning = true;
+      _quizPackAbort = false;
+      let doneSteps = 0;
+
+      try {
+        // Step 1: AI Paraphrased Meanings in sequential 30-char batches
+        const AI_BATCH = 30;
+        for (let i = 0; i < aiMissing.length; i += AI_BATCH) {
+          if (_quizPackAbort) break;
+          const batch = aiMissing.slice(i, i + AI_BATCH);
+          const pct = Math.round((doneSteps / totalSteps) * 100);
+          renderQuizPackSheet(`AI 변형 뜻 생성 중… (${Math.min(i + batch.length, aiMissing.length)} / ${aiMissing.length}자)`, pct);
+
+          const res = await new Promise((resolve, reject) => {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(reject)
+              .webAppBuildQuizPack(appState.secretKey, batch);
+          });
+
+          if (res && res.pack) {
+            for (const ch of Object.keys(res.pack)) {
+              _quizPackMem.set(ch, res.pack[ch]);
+              await idbPut("quizPack", ch, res.pack[ch]);
+            }
+          }
+          doneSteps += batch.length;
+        }
+
+        // Step 2: HanziWriter Stroke JSONs in parallel chunks of 10
+        const STROKE_CHUNK = 10;
+        for (let i = 0; i < strokeMissing.length; i += STROKE_CHUNK) {
+          if (_quizPackAbort) break;
+          const chunk = strokeMissing.slice(i, i + STROKE_CHUNK);
+          const pct = Math.round((doneSteps / totalSteps) * 100);
+          renderQuizPackSheet(`획순 데이터 저장 중… (${Math.min(i + chunk.length, strokeMissing.length)} / ${strokeMissing.length}자)`, pct);
+
+          await Promise.allSettled(chunk.map(async ch => {
+            const url = `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(ch)}.json`;
+            const resp = await fetch(url);
+            if (!resp.ok) return;
+            const json = await resp.json();
+            _strokeCacheMem.set(ch, json);
+            await idbPut("strokes", ch, json);
+          }));
+          doneSteps += chunk.length;
+        }
+
+        _quizPackRunning = false;
+        renderQuizPackSheet(_quizPackAbort ? "중지되었습니다. 받은 데이터는 안전하게 저장되었습니다." : "오프라인 퀴즈 팩 다운로드 완료!", _quizPackAbort ? Math.round((doneSteps / totalSteps) * 100) : 100);
+        showBanner(_quizPackAbort ? "중간 저장 완료" : "오프라인 팩 준비 완료!");
+      } catch (err) {
+        _quizPackRunning = false;
+        renderQuizPackSheet("오류 발생: " + (err && err.message || err) + " (받은 항목은 저장됨)", Math.round((doneSteps / totalSteps) * 100));
+      }
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
       applyTheme(getStoredThemeMode());
 
@@ -10996,7 +13336,7 @@
         if (document.visibilityState === "visible") onAppResumeSync();
       });
       window.addEventListener("pageshow", onAppResumeSync);
-      window.addEventListener("online", onAppResumeSync);
+      window.addEventListener("online", () => { onAppResumeSync(); syncQuizStateToServer(true); });
       restoreBgOutbox();
       restoreReviewOrderState();
       syncBusyIndicator();
@@ -11010,8 +13350,12 @@
       appState.secretKey = INITIAL_KEY || localStorage.getItem("nv_webapp_key") || "";
       if (INITIAL_KEY) localStorage.setItem("nv_webapp_key", INITIAL_KEY);
 
+      registerOfflineServiceWorker();
+      initQuizOfflineSystem();
       if (!appState.secretKey) {
         openAuthGate("");
+      } else if (navigator.onLine === false) {
+        bootFromOfflineSnapshotIfAvailable(true, "오프라인 모드");
       } else {
         fetchInitData(true);
       }
