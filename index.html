@@ -1215,9 +1215,7 @@
       visibility: visible;
       opacity: 1;
     }
-    .nv-exp-swipe-item.is-swipe-open .nv-exp-swipe-actions {
-      z-index: 3;
-    }
+    /* keep behind track so closing swipe covers button smoothly */
     .nv-exp-swipe-del {
       width: 68px;
       height: 100%;
@@ -1422,9 +1420,7 @@
       visibility: visible;
       opacity: 1;
     }
-    .nv-char-row.is-swipe-open .nv-char-swipe-actions {
-      z-index: 3;
-    }
+    /* keep behind track so closing swipe covers button smoothly */
     .nv-char-swipe-btn {
       width: 84px;
       height: 100%;
@@ -1623,6 +1619,9 @@
       font-size: calc(12px * var(--nv-ui-scale));
       font-weight: 700;
       white-space: nowrap;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
     .nv-freq-badge.is-low {
       background: var(--nv-fill-tertiary);
@@ -1955,16 +1954,16 @@
       border: none;
       border-radius: 10px;
       background: var(--nv-fill-tertiary);
-      padding: 0 32px 0 34px;
+      padding: 0 40px 0 34px;
       font-size: 16px;
     }
     .nv-search-input:focus { outline: none; }
     .nv-search-input::-webkit-search-cancel-button { appearance: none; -webkit-appearance: none; }
     .nv-search-clear {
       position: absolute;
-      right: 8px;
-      width: 20px;
-      height: 20px;
+      right: 5px;
+      width: 30px;
+      height: 30px;
       color: var(--nv-label-tertiary);
       display: none;
       align-items: center;
@@ -1981,18 +1980,18 @@
     .nv-scope-seg {
       position: relative;
       display: inline-grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       background: var(--nv-fill-tertiary);
       border-radius: var(--nv-r-sm);
       padding: 2px;
-      min-width: 156px;
+      min-width: 216px;
     }
     .nv-scope-thumb {
       position: absolute;
       top: 2px;
       bottom: 2px;
       left: 2px;
-      width: calc(50% - 2px);
+      width: calc((100% - 4px) / 3);
       border-radius: 6.5px;
       background: var(--nv-bg-secondary);
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
@@ -3428,13 +3427,6 @@
       </span>
       <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
     </button>
-    <button id="menuUnanalyzedToggle" class="nv-popover-item" role="menuitem" onclick="toggleUnanalyzedFilter()">
-      <span style="display:inline-flex;align-items:center;gap:10px;">
-        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <span>전체표 미분석만 보기</span>
-      </span>
-      <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-    </button>
     <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); syncFromServer()">
       <span style="display:inline-flex;align-items:center;gap:10px;">
         <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
@@ -3756,15 +3748,16 @@
                 <svg class="nv-search-leading-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input id="allSearchInput" class="nv-search-input nv-zh-simp" type="search" placeholder="검색" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){saveRecentQuery(this.value);}" />
                 <button id="allSearchClearBtn" class="nv-search-clear" onclick="clearSearchQuery()" aria-label="검색어 지우기">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.71 12.29a1 1 0 0 1-1.42 1.42L12 13.41l-2.29 2.3a1 1 0 0 1-1.42-1.42L10.59 12l-2.3-2.29a1 1 0 0 1 1.42-1.42L12 10.59l2.29-2.3a1 1 0 0 1 1.42 1.42L13.41 12l2.3 2.29z"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.71 12.29a1 1 0 0 1-1.42 1.42L12 13.41l-2.29 2.3a1 1 0 0 1-1.42-1.42L10.59 12l-2.3-2.29a1 1 0 0 1 1.42-1.42L12 10.59l2.29-2.3a1 1 0 0 1 1.42 1.42L13.41 12l2.3 2.29z"/></svg>
                 </button>
               </div>
 
               <div class="nv-filter-row">
                 <div class="nv-scope-seg" role="tablist" aria-label="전체표 범위">
                   <div id="allScopeThumb" class="nv-scope-thumb" aria-hidden="true"></div>
-                  <button id="scopeAllBtn" class="nv-scope-btn is-active" onclick="setStarredFilter(false)">전체</button>
-                  <button id="scopeStarBtn" class="nv-scope-btn" onclick="setStarredFilter(true)">즐겨찾기</button>
+                  <button id="scopeAllBtn" class="nv-scope-btn is-active" onclick="setAllScopeMode('all')">전체</button>
+                  <button id="scopeUnanalyzedBtn" class="nv-scope-btn" onclick="setAllScopeMode('unanalyzed')">미완료</button>
+                  <button id="scopeStarBtn" class="nv-scope-btn" onclick="setAllScopeMode('starred')">즐겨찾기</button>
                 </div>
               </div>
 
@@ -4249,7 +4242,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder", "webAppSearchHistory"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder", "webAppSearchHistory", "webAppToggleTradAnnotation"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -8146,14 +8139,17 @@
       appState.searchDebounce = setTimeout(() => renderAllSeries(), 160);
     }
 
-    function setStarredFilter(starredOnly) {
-      const next = Boolean(starredOnly);
-      if (appState.starredOnly === next) return;
-      appState.starredOnly = next;
-      document.getElementById("scopeAllBtn")?.classList.toggle("is-active", !next);
-      document.getElementById("scopeStarBtn")?.classList.toggle("is-active", next);
+    function setAllScopeMode(mode) {
+      const nextStar = mode === "starred";
+      const nextUn = mode === "unanalyzed";
+      if (appState.starredOnly === nextStar && appState.unanalyzedOnly === nextUn) return;
+      appState.starredOnly = nextStar;
+      appState.unanalyzedOnly = nextUn;
+      document.getElementById("scopeAllBtn")?.classList.toggle("is-active", !nextStar && !nextUn);
+      document.getElementById("scopeUnanalyzedBtn")?.classList.toggle("is-active", nextUn);
+      document.getElementById("scopeStarBtn")?.classList.toggle("is-active", nextStar);
       const thumb = document.getElementById("allScopeThumb");
-      if (thumb) thumb.style.transform = next ? "translateX(100%)" : "translateX(0)";
+      if (thumb) thumb.style.transform = nextStar ? "translateX(200%)" : (nextUn ? "translateX(100%)" : "translateX(0)");
       renderAllSeries();
     }
 
@@ -8692,6 +8688,83 @@
 
       document.addEventListener("touchend", finishCharSwipe, { passive: true });
       document.addEventListener("touchcancel", finishCharSwipe, { passive: true });
+    }
+
+    function wireFreqBadgeLongPress() {
+      let timer = null;
+      let startX = 0, startY = 0;
+      let suppressClickUntil = 0;
+      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+
+      const startHold = (targetEl, x, y) => {
+        const badge = targetEl && targetEl.closest ? targetEl.closest(".nv-freq-badge") : null;
+        if (!badge) return;
+        const row = badge.closest(".nv-char-row");
+        if (!row) return;
+        const root = row.getAttribute("data-root") || "";
+        const rowNum = Number(row.getAttribute("data-rownum")) || 0;
+        const ch = row.getAttribute("data-char") || "";
+        if (!root || !rowNum) return;
+        cancel();
+        startX = x;
+        startY = y;
+        timer = setTimeout(() => {
+          timer = null;
+          suppressClickUntil = Date.now() + 700;
+          try { if (navigator.vibrate) navigator.vibrate(22); } catch (e) {}
+          setBusyState(true);
+          google.script.run
+            .withSuccessHandler(res => {
+              setBusyState(false);
+              if (res && res.changed) {
+                ingestServerPayload(res);
+                renderCurrentPage(true);
+                const msg = res.action === "off"
+                  ? `번체 병기 해제: ${res.oldDisplay} → ${res.display}`
+                  : `번체 병기 적용: ${res.oldDisplay} → ${res.display}`;
+                showBanner(msg);
+              } else {
+                showBanner(`[${ch}] 간체와 번체가 같은 한자입니다.`);
+              }
+            })
+            .withFailureHandler(err => {
+              setBusyState(false);
+              showBanner("번체 병기 변경 실패: " + (err && err.message || err));
+            })
+            .webAppToggleTradAnnotation(appState.secretKey, root, rowNum);
+        }, 450);
+      };
+
+      document.addEventListener("touchstart", e => {
+        if (e.touches.length !== 1) return;
+        startHold(e.target, e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      document.addEventListener("touchmove", e => {
+        if (!timer || e.touches.length !== 1) return;
+        if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 10) cancel();
+      }, { passive: true });
+      document.addEventListener("touchend", cancel, { passive: true });
+      document.addEventListener("touchcancel", cancel, { passive: true });
+
+      document.addEventListener("mousedown", e => {
+        if (e.button !== 0) return;
+        startHold(e.target, e.clientX, e.clientY);
+      });
+      document.addEventListener("mousemove", e => {
+        if (!timer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+      });
+      document.addEventListener("mouseup", cancel);
+
+      document.addEventListener("contextmenu", e => {
+        if (e.target && e.target.closest && e.target.closest(".nv-freq-badge")) e.preventDefault();
+      });
+      document.addEventListener("click", e => {
+        if (Date.now() < suppressClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
     }
 
     function wireRootLongPress() {
@@ -10487,57 +10560,39 @@
       const dataUrl = await fetchAzureAudioDataUrl({ text: cleanSeg, rate: 1.0 }, segKey);
       if (!ttsState.playing || token !== ttsState.gen) return;
 
-      if (dataUrl) {
+      if (dataUrl && ttsState.audioEl) {
         const waBuf = await decodeAndTrimAudioBuffer(dataUrl, getAzureVoice() + "::" + segKey);
         if (!ttsState.playing || token !== ttsState.gen) return;
-        if (waBuf && ttsState.audioCtx) {
-          try {
-            if (ttsState.audioCtx.state === "suspended") await ttsState.audioCtx.resume();
-            stopWebAudioSource();
-            const src = ttsState.audioCtx.createBufferSource();
-            src.buffer = waBuf;
-            src.playbackRate.value = getAudioRate();
-            src.connect(ttsState.audioCtx.destination);
-            ttsState.waSource = src;
-            ttsState.waStartAt = ttsState.audioCtx.currentTime;
-            ttsState.waDuration = waBuf.duration;
-            src.onended = () => {
-              if (ttsState.waSource === src) ttsState.waSource = null;
-              stopCharHighlightLoop();
-              if (!ttsState.playing || token !== ttsState.gen) return;
-              // 블록 사이 자연스러운 호흡 간격(150ms) 유지 후 다음 구절 재생
-              ttsState.waGapTimer = setTimeout(() => {
-                ttsState.waGapTimer = null;
-                advance();
-              }, 150);
-            };
-            src.start(0);
-            if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
-            return;
-          } catch (e) {
-            stopWebAudioSource();
-          }
-        }
-
-        if (ttsState.audioEl) {
-          releaseCurrentAudioBlob();
-          const blobUrl = dataUrlToBlobUrl(dataUrl);
-          ttsState.currentBlobUrl = blobUrl;
-          ttsState.audioEl.pause();
-          ttsState.audioEl.onended = null;
-          ttsState.audioEl.onerror = null;
-          ttsState.audioEl.src = blobUrl;
-          ttsState.audioEl.load();
-          try { ttsState.audioEl.currentTime = 0; } catch (e) {}
-          ttsState.audioEl.playbackRate = getAudioRate();
-          ttsState.audioEl.onended = advance;
-          ttsState.audioEl.onerror = () => speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
-          try {
-            await ttsState.audioEl.play();
-            if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
-            return;
-          } catch (e) {}
-        }
+        releaseCurrentAudioBlob();
+        const blobUrl = waBuf ? audioBufferToWavBlobUrl(waBuf) : dataUrlToBlobUrl(dataUrl);
+        ttsState.currentBlobUrl = blobUrl;
+        ttsState.audioEl.pause();
+        ttsState.audioEl.onended = null;
+        ttsState.audioEl.onerror = null;
+        ttsState.audioEl.src = blobUrl;
+        ttsState.audioEl.load();
+        try { ttsState.audioEl.currentTime = 0; } catch (e) {}
+        try {
+          ttsState.audioEl.preservesPitch = true;
+          ttsState.audioEl.mozPreservesPitch = true;
+          ttsState.audioEl.webkitPreservesPitch = true;
+        } catch (e) {}
+        ttsState.audioEl.playbackRate = getAudioRate();
+        ttsState.audioEl.onended = () => {
+          stopCharHighlightLoop();
+          if (!ttsState.playing || token !== ttsState.gen) return;
+          // 블록 사이 자연스러운 호흡 간격(150ms) 유지 후 다음 구절 재생 (음정 100% 보존)
+          ttsState.waGapTimer = setTimeout(() => {
+            ttsState.waGapTimer = null;
+            advance();
+          }, 150);
+        };
+        ttsState.audioEl.onerror = () => speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
+        try {
+          await ttsState.audioEl.play();
+          if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
+          return;
+        } catch (e) {}
       }
       speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
     }
@@ -10619,6 +10674,40 @@
         ttsState.waSource = null;
       }
       ttsState.waDuration = 0;
+    }
+
+    function audioBufferToWavBlobUrl(buffer) {
+      const numCh = buffer.numberOfChannels;
+      const sr = buffer.sampleRate;
+      const len = buffer.length;
+      const dataSize = len * numCh * 2;
+      const ab = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(ab);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numCh, true);
+      view.setUint32(24, sr, true);
+      view.setUint32(28, sr * numCh * 2, true);
+      view.setUint16(32, numCh * 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, dataSize, true);
+      let pos = 44;
+      const channels = [];
+      for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+      for (let i = 0; i < len; i++) {
+        for (let c = 0; c < numCh; c++) {
+          const s = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          pos += 2;
+        }
+      }
+      return URL.createObjectURL(new Blob([ab], { type: "audio/wav" }));
     }
 
     async function decodeAndTrimAudioBuffer(dataUrl, cacheKey) {
@@ -10796,7 +10885,14 @@
           return;
         }
         try {
-          const rect = sel.getRangeAt(0).getBoundingClientRect();
+          const range = sel.getRangeAt(0);
+          const anc = range.commonAncestorContainer;
+          const el = anc && anc.nodeType === 1 ? anc : (anc && anc.parentElement);
+          if (el && !el.closest(".nv-example-preview-row") && el.closest(".nv-char-row-top, .nv-words-header, .nv-word-reveal, .nv-char-core-gloss")) {
+            hideSelectionSpeakBtn();
+            return;
+          }
+          const rect = range.getBoundingClientRect();
           if (!rect || (rect.width === 0 && rect.height === 0)) { hideSelectionSpeakBtn(); return; }
           _selSpeakText = text;
           const cx = Math.max(48, Math.min(window.innerWidth - 48, rect.left + rect.width / 2));
@@ -10852,6 +10948,7 @@
       wireCharacterSwipeActions();
       wireExplanationSwipeActions();
       wireRootLongPress();
+      wireFreqBadgeLongPress();
       wireWordsSwipeAudio();
       wireSelectionSpeakPopup();
       initSearchBarObserver();
