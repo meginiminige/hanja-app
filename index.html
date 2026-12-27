@@ -4249,7 +4249,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder", "webAppSearchHistory"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4490,17 +4490,23 @@
     function splitSegments(raw) {
       const text = String(raw || "").trim();
       if (!text) return [];
-      // 문장부호(。！？；，,!?;…) 및 공백(\s+) 경계에서만 구·절 단위로 분할 (단어 중간 글자 수 절단 금지)
+      // 1) 강한 문장부호(。！？；.!?;…)는 문장 경계로 분리, 약한 경계(쉼표·공백)는 의미구 단위로 수집
       const rawPieces = text.match(/[^。！？；，,!?;…\r\n\s]+[。！？；，,!?;…\r\n\s]*/g) || [text];
-      const cleaned = rawPieces.map(s => s.trim()).filter(Boolean);
+      const pieces = rawPieces.map(s => s.trim()).filter(Boolean);
       const merged = [];
-      for (const seg of cleaned) {
-        if (merged.length > 0 && seg.length <= 3 && (merged[merged.length - 1].length + seg.length) <= 16) {
-          const prev = merged[merged.length - 1];
-          const needsSpace = /[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(seg);
-          merged[merged.length - 1] = prev + (needsSpace ? " " : "") + seg;
+      for (const piece of pieces) {
+        if (!merged.length) {
+          merged.push(piece);
+          continue;
+        }
+        const prev = merged[merged.length - 1];
+        const prevEndsStrong = /[。！？；.!?;…]$/.test(prev);
+        // 강한 문장부호 뒤는 분리 유지, 약한 경계(쉼표·공백)는 ~28자 선에서 2~3개 의미구로 부드럽게 병합
+        if (!prevEndsStrong && (prev.length + piece.length <= 28 || piece.length <= 4 && prev.length + piece.length <= 34)) {
+          const prevEndsPunct = /[，,、]$/.test(prev);
+          merged[merged.length - 1] = prev + (prevEndsPunct ? "" : " ") + piece;
         } else {
-          merged.push(seg);
+          merged.push(piece);
         }
       }
       return merged.length ? merged : [text];
@@ -7617,7 +7623,74 @@
 
     let recentShuffledOrder = null;
     let recentSearchQuery = "";
+    let recentServerSearchItems = null;
+    let recentServerSearchHasMore = false;
+    let recentServerSearchTotal = 0;
+    let recentServerSearchOffset = 0;
+    let recentServerSearchLoading = false;
+    let recentExtraItems = [];
+    let recentExtraHasMore = true;
+    let recentExtraLoading = false;
+    let _recentSearchDebounce = null;
     const recentExExpanded = new Set();
+
+    function fetchServerRecentSearch(q, append) {
+      if (!appState.secretKey) return;
+      const cleanQ = String(q || "").trim();
+      if (!cleanQ) {
+        recentServerSearchItems = null;
+        recentServerSearchHasMore = false;
+        recentServerSearchTotal = 0;
+        recentServerSearchOffset = 0;
+        renderRecentHistory();
+        return;
+      }
+      if (recentServerSearchLoading) return;
+      recentServerSearchLoading = true;
+      const off = append ? recentServerSearchOffset : 0;
+      renderRecentHistory();
+      google.script.run
+        .withSuccessHandler(res => {
+          recentServerSearchLoading = false;
+          if (String(recentSearchQuery || "").trim() !== cleanQ) return;
+          const items = (res && Array.isArray(res.items)) ? res.items : [];
+          recentServerSearchItems = append && Array.isArray(recentServerSearchItems)
+            ? recentServerSearchItems.concat(items)
+            : items;
+          recentServerSearchOffset = off + items.length;
+          recentServerSearchHasMore = Boolean(res && res.hasMore);
+          recentServerSearchTotal = Number(res && res.total) || recentServerSearchItems.length;
+          renderRecentHistory();
+        })
+        .withFailureHandler(() => {
+          recentServerSearchLoading = false;
+          renderRecentHistory();
+        })
+        .webAppSearchHistory(appState.secretKey, cleanQ, off, 30);
+    }
+
+    function loadMoreOlderHistory() {
+      if (!appState.secretKey || recentExtraLoading) return;
+      recentExtraLoading = true;
+      renderRecentHistory();
+      const loadedCount = appState.recent.length + recentExtraItems.length;
+      google.script.run
+        .withSuccessHandler(res => {
+          recentExtraLoading = false;
+          const items = (res && Array.isArray(res.items)) ? res.items : [];
+          const existingRows = new Set(appState.recent.map(x => x.qRow).concat(recentExtraItems.map(x => x.qRow)));
+          const fresh = items.filter(it => it && !existingRows.has(it.qRow));
+          recentExtraItems = recentExtraItems.concat(fresh);
+          recentExtraHasMore = Boolean(res && res.hasMore);
+          renderRecentHistory();
+        })
+        .withFailureHandler(err => {
+          recentExtraLoading = false;
+          showBanner("이전 기록 불러오기 실패: " + (err && err.message || err));
+          renderRecentHistory();
+        })
+        .webAppSearchHistory(appState.secretKey, "", loadedCount, 30);
+    }
 
     function shuffleRecentHistory() {
       const source = appState.recentPendingOnly ? appState.recent.filter(it => !it.isDone) : appState.recent;
@@ -7693,15 +7766,21 @@
     function renderRecentHistory() {
       const box = document.getElementById("recentHistoryList");
       if (!box) return;
-      let source = appState.recentPendingOnly ? appState.recent.filter(it => !it.isDone) : appState.recent.slice();
       const q = String(recentSearchQuery || "").trim().toLowerCase();
-      if (q) {
-        source = source.filter(it => {
-          const hay = [it.example, it.translation, it.explanation, (it.chars || []).join("")].join(" ").toLowerCase();
-          return hay.includes(q);
-        });
+      const combinedLocal = appState.recent.concat(recentExtraItems);
+      let source;
+      if (q && Array.isArray(recentServerSearchItems)) {
+        source = appState.recentPendingOnly ? recentServerSearchItems.filter(it => !it.isDone) : recentServerSearchItems.slice();
+      } else {
+        source = appState.recentPendingOnly ? combinedLocal.filter(it => !it.isDone) : combinedLocal.slice();
+        if (q) {
+          source = source.filter(it => {
+            const hay = [it.example, it.translation, it.explanation, (it.chars || []).join("")].join(" ").toLowerCase();
+            return hay.includes(q);
+          });
+        }
       }
-      if (Array.isArray(recentShuffledOrder) && recentShuffledOrder.length) {
+      if (!q && Array.isArray(recentShuffledOrder) && recentShuffledOrder.length) {
         const byRow = new Map(source.map(it => [it.qRow, it]));
         const ordered = [];
         const used = new Set();
@@ -7713,9 +7792,9 @@
         }
         source = ordered;
       }
-      const list = (appState.recentPendingOnly || q) ? source : source.slice(0, 25);
+      const list = (appState.recentPendingOnly || q || recentExtraItems.length > 0) ? source : source.slice(0, 25);
       const cntEl = document.getElementById("recentPendingCount");
-      if (cntEl) cntEl.textContent = `${list.length}건`;
+      if (cntEl) cntEl.textContent = (q && recentServerSearchTotal > 0) ? `${recentServerSearchTotal}건` : `${list.length}건`;
 
       if (!list.length) {
         box.innerHTML = `<div class="nv-empty"><div class="nv-empty-sub">표시할 기록이 없습니다.</div></div>`;
@@ -7798,6 +7877,15 @@
           </div>
         `;
       }).join("");
+      if (q) {
+        if (recentServerSearchLoading) {
+          box.innerHTML += `<div style="padding:12px;text-align:center;font-size:12.5px;color:var(--nv-label-tertiary);">전체 과거 예문 검색 중…</div>`;
+        } else if (recentServerSearchHasMore) {
+          box.innerHTML += `<button type="button" class="nv-list-action-btn" onclick="fetchServerRecentSearch(recentSearchQuery, true)">검색 결과 더 보기</button>`;
+        }
+      } else if (!appState.recentPendingOnly && recentExtraHasMore) {
+        box.innerHTML += `<button type="button" class="nv-list-action-btn" ${recentExtraLoading ? "disabled" : ""} onclick="loadMoreOlderHistory()">${recentExtraLoading ? "불러오는 중…" : "이전 기록 더 보기"}</button>`;
+      }
       requestAnimationFrame(applyRecentExClamps);
     }
 
@@ -9801,7 +9889,18 @@
         handleSearchInput();
       } else if (appState.activeTab === "input") {
         recentSearchQuery = val;
-        renderRecentHistory();
+        if (!val.trim()) {
+          recentServerSearchItems = null;
+          recentServerSearchHasMore = false;
+          recentServerSearchTotal = 0;
+          recentServerSearchOffset = 0;
+          clearTimeout(_recentSearchDebounce);
+          renderRecentHistory();
+        } else {
+          renderRecentHistory();
+          clearTimeout(_recentSearchDebounce);
+          _recentSearchDebounce = setTimeout(() => fetchServerRecentSearch(val, false), 320);
+        }
       }
     }
 
@@ -10020,6 +10119,12 @@
       fallbackTimer: null,
       charRafId: 0,
       charFallbackTimer: null,
+      audioCtx: null,
+      waSource: null,
+      waStartAt: 0,
+      waDuration: 0,
+      waGapTimer: null,
+      decodedCache: new Map(),
       unlocked: false,
       activeSegments: [],
       segIdx: 0,
@@ -10176,12 +10281,18 @@
       for (let i = 0; i < weights.length; i++) { acc += weights[i]; cum.push(acc / totalW); }
 
       const tick = () => {
-        if (!ttsState.playing || token !== ttsState.gen || !ttsState.audioEl) {
+        if (!ttsState.playing || token !== ttsState.gen) {
           stopCharHighlightLoop();
           return;
         }
-        const dur = ttsState.audioEl.duration;
-        const cur = ttsState.audioEl.currentTime;
+        let dur = 0, cur = 0;
+        if (ttsState.waSource && ttsState.audioCtx && ttsState.waDuration > 0) {
+          dur = ttsState.waDuration;
+          cur = Math.max(0, (ttsState.audioCtx.currentTime - ttsState.waStartAt) * getAudioRate());
+        } else if (ttsState.audioEl) {
+          dur = ttsState.audioEl.duration;
+          cur = ttsState.audioEl.currentTime;
+        }
         if (dur && isFinite(dur) && dur > 0) {
           const ratio = Math.max(0, Math.min(0.999, cur / dur));
           let idx = 0;
@@ -10205,6 +10316,9 @@
       ttsState.rateIdx = (ttsState.rateIdx + 1) % AUDIO_RATES.length;
       localStorage.setItem("nv_audio_rate_idx", String(ttsState.rateIdx));
       if (ttsState.audioEl) ttsState.audioEl.playbackRate = getAudioRate();
+      if (ttsState.waSource && ttsState.waSource.playbackRate) {
+        try { ttsState.waSource.playbackRate.value = getAudioRate(); } catch (e) {}
+      }
       syncAudioMiniPlayer();
       showBanner(`재생 배속 ${getAudioRate()}x`);
     }
@@ -10353,33 +10467,77 @@
 
       if (!cleanSeg) { advance(); return; }
 
-      // Background preload next segment only if playing multi-segment example
-      if (!ttsState.singleMode && !ttsState.azureDisabled && ttsState.segIdx + 1 < ttsState.activeSegments.length) {
-        const nextClean = cleanTextForSpeech(ttsState.activeSegments[ttsState.segIdx + 1]);
-        if (nextClean) fetchAzureAudioDataUrl({ text: nextClean, rate: 1.0 }, "seg:" + nextClean);
+      // Background preload next 2 segments (fetch + Web Audio pre-decode)
+      if (!ttsState.singleMode && !ttsState.azureDisabled) {
+        for (let ahead = 1; ahead <= 2; ahead++) {
+          const nIdx = ttsState.segIdx + ahead;
+          if (nIdx < ttsState.activeSegments.length) {
+            const nextClean = cleanTextForSpeech(ttsState.activeSegments[nIdx]);
+            if (nextClean) {
+              const nKey = "seg:" + nextClean;
+              fetchAzureAudioDataUrl({ text: nextClean, rate: 1.0 }, nKey).then(du => {
+                if (du) decodeAndTrimAudioBuffer(du, getAzureVoice() + "::" + nKey);
+              });
+            }
+          }
+        }
       }
 
-      const dataUrl = await fetchAzureAudioDataUrl({ text: cleanSeg, rate: 1.0 }, "seg:" + cleanSeg);
+      const segKey = "seg:" + cleanSeg;
+      const dataUrl = await fetchAzureAudioDataUrl({ text: cleanSeg, rate: 1.0 }, segKey);
       if (!ttsState.playing || token !== ttsState.gen) return;
 
-      if (dataUrl && ttsState.audioEl) {
-        releaseCurrentAudioBlob();
-        const blobUrl = dataUrlToBlobUrl(dataUrl);
-        ttsState.currentBlobUrl = blobUrl;
-        ttsState.audioEl.pause();
-        ttsState.audioEl.onended = null;
-        ttsState.audioEl.onerror = null;
-        ttsState.audioEl.src = blobUrl;
-        ttsState.audioEl.load();
-        try { ttsState.audioEl.currentTime = 0; } catch (e) {}
-        ttsState.audioEl.playbackRate = getAudioRate();
-        ttsState.audioEl.onended = advance;
-        ttsState.audioEl.onerror = () => speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
-        try {
-          await ttsState.audioEl.play();
-          if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
-          return;
-        } catch (e) {}
+      if (dataUrl) {
+        const waBuf = await decodeAndTrimAudioBuffer(dataUrl, getAzureVoice() + "::" + segKey);
+        if (!ttsState.playing || token !== ttsState.gen) return;
+        if (waBuf && ttsState.audioCtx) {
+          try {
+            if (ttsState.audioCtx.state === "suspended") await ttsState.audioCtx.resume();
+            stopWebAudioSource();
+            const src = ttsState.audioCtx.createBufferSource();
+            src.buffer = waBuf;
+            src.playbackRate.value = getAudioRate();
+            src.connect(ttsState.audioCtx.destination);
+            ttsState.waSource = src;
+            ttsState.waStartAt = ttsState.audioCtx.currentTime;
+            ttsState.waDuration = waBuf.duration;
+            src.onended = () => {
+              if (ttsState.waSource === src) ttsState.waSource = null;
+              stopCharHighlightLoop();
+              if (!ttsState.playing || token !== ttsState.gen) return;
+              // 블록 사이 자연스러운 호흡 간격(150ms) 유지 후 다음 구절 재생
+              ttsState.waGapTimer = setTimeout(() => {
+                ttsState.waGapTimer = null;
+                advance();
+              }, 150);
+            };
+            src.start(0);
+            if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
+            return;
+          } catch (e) {
+            stopWebAudioSource();
+          }
+        }
+
+        if (ttsState.audioEl) {
+          releaseCurrentAudioBlob();
+          const blobUrl = dataUrlToBlobUrl(dataUrl);
+          ttsState.currentBlobUrl = blobUrl;
+          ttsState.audioEl.pause();
+          ttsState.audioEl.onended = null;
+          ttsState.audioEl.onerror = null;
+          ttsState.audioEl.src = blobUrl;
+          ttsState.audioEl.load();
+          try { ttsState.audioEl.currentTime = 0; } catch (e) {}
+          ttsState.audioEl.playbackRate = getAudioRate();
+          ttsState.audioEl.onended = advance;
+          ttsState.audioEl.onerror = () => speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
+          try {
+            await ttsState.audioEl.play();
+            if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
+            return;
+          } catch (e) {}
+        }
       }
       speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
     }
@@ -10445,9 +10603,71 @@
 
     // Override stopSpeech & toggleSpeech to integrate smart engine + mini player
     const _origStopSpeech = stopSpeech;
+    function getAudioContext() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ttsState.audioCtx) {
+        try { ttsState.audioCtx = new AC(); } catch (e) { return null; }
+      }
+      return ttsState.audioCtx;
+    }
+
+    function stopWebAudioSource() {
+      if (ttsState.waGapTimer) { clearTimeout(ttsState.waGapTimer); ttsState.waGapTimer = null; }
+      if (ttsState.waSource) {
+        try { ttsState.waSource.onended = null; ttsState.waSource.stop(); } catch (e) {}
+        ttsState.waSource = null;
+      }
+      ttsState.waDuration = 0;
+    }
+
+    async function decodeAndTrimAudioBuffer(dataUrl, cacheKey) {
+      if (ttsState.decodedCache.has(cacheKey)) return ttsState.decodedCache.get(cacheKey);
+      const ctx = getAudioContext();
+      if (!ctx) return null;
+      try {
+        const b64 = String(dataUrl).split(",")[1];
+        if (!b64) return null;
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const decoded = await ctx.decodeAudioData(bytes.buffer.slice(0));
+        // 앞뒤 불필요한 긴 무음만 제거 (최소 25ms 여유 유지)
+        const ch0 = decoded.getChannelData(0);
+        const sr = decoded.sampleRate;
+        const thresh = 0.008;
+        let startIdx = 0;
+        while (startIdx < ch0.length && Math.abs(ch0[startIdx]) < thresh) startIdx++;
+        let endIdx = ch0.length - 1;
+        while (endIdx > startIdx && Math.abs(ch0[endIdx]) < thresh) endIdx--;
+        const pad = Math.floor(sr * 0.025);
+        startIdx = Math.max(0, startIdx - pad);
+        endIdx = Math.min(ch0.length - 1, endIdx + pad);
+        const len = endIdx - startIdx + 1;
+        let finalBuf = decoded;
+        if (len > Math.floor(sr * 0.08) && len < ch0.length - Math.floor(sr * 0.05)) {
+          const trimmed = ctx.createBuffer(decoded.numberOfChannels, len, sr);
+          for (let c = 0; c < decoded.numberOfChannels; c++) {
+            trimmed.copyToChannel(decoded.getChannelData(c).subarray(startIdx, endIdx + 1), c);
+          }
+          finalBuf = trimmed;
+        }
+        if (ttsState.decodedCache.size > 40) {
+          const firstKey = ttsState.decodedCache.keys().next().value;
+          ttsState.decodedCache.delete(firstKey);
+        }
+        ttsState.decodedCache.set(cacheKey, finalBuf);
+        return finalBuf;
+      } catch (e) {
+        return null;
+      }
+    }
+
     stopSpeech = function() {
       ttsState.gen++;
       ttsState.playing = false;
+      stopWebAudioSource();
+      stopCharHighlightLoop();
       ttsState.isReviewSentence = false;
       ttsState.activeSegments = [];
       ttsState.segIdx = 0;
