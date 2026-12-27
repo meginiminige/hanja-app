@@ -14,6 +14,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="metaStatusBarStyle" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="谐声系" />
   <title>谐声系</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&family=Noto+Serif+SC:wght@400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js" defer></script>
   <style>
     /* =========================================================================
@@ -3224,6 +3227,19 @@
     body.dark .nv-ex-seg.is-speaking {
       background: rgba(245, 200, 40, 0.26);
     }
+    .nv-ex-ch {
+      border-radius: 3px;
+      transition: background-color 60ms linear, color 60ms linear;
+    }
+    .nv-ex-ch.is-speaking-ch {
+      background: rgba(200, 138, 0, 0.42);
+      color: var(--nv-label-primary);
+      box-shadow: inset 0 -2px 0 var(--nv-accent);
+    }
+    body.dark .nv-ex-ch.is-speaking-ch {
+      background: rgba(224, 161, 0, 0.46);
+      color: #FFFFFF;
+    }
     .nv-ex-seg-div {
       display: inline-block;
       width: 2.8px;
@@ -3838,25 +3854,25 @@
                 <span>중국어 간체 폰트</span>
                 <select id="fontSelectSimp" class="nv-select" onchange="changeScriptFont('simp', this.value)">
                   <option value='"PingFang SC", "Hiragino Sans GB", sans-serif'>PingFang SC (기본)</option>
-                  <option value='"Songti SC", "STSong", serif'>Songti SC (명조)</option>
-                  <option value='"Kaiti SC", "STKaiti", cursive'>Kaiti SC (해서)</option>
-                  <option value='"Heiti SC", sans-serif'>Heiti SC (고딕)</option>
+                  <option value='"Noto Serif SC", "Songti SC", "STSong", serif'>명조 (Noto Serif SC)</option>
+                  <option value='"ZCOOL XiaoWei", "Kaiti SC", "STKaiti", serif'>해서/우아체 (ZCOOL XiaoWei)</option>
+                  <option value='"Noto Sans SC", "Heiti SC", sans-serif'>고딕 (Noto Sans SC)</option>
                 </select>
               </div>
               <div class="nv-settings-row">
                 <span>중국어 번체 폰트</span>
                 <select id="fontSelectTrad" class="nv-select" onchange="changeScriptFont('trad', this.value)">
                   <option value='"PingFang TC", "Hiragino Sans CNS", sans-serif'>PingFang TC (기본)</option>
-                  <option value='"Songti TC", "PMingLiU", serif'>Songti TC (명조)</option>
-                  <option value='"Kaiti TC", "DFKai-SB", cursive'>Kaiti TC (해서)</option>
+                  <option value='"Noto Serif SC", "Songti TC", "PMingLiU", serif'>명조 (Noto Serif)</option>
+                  <option value='"ZCOOL XiaoWei", "Kaiti TC", "DFKai-SB", serif'>해서/우아체 (ZCOOL XiaoWei)</option>
                 </select>
               </div>
               <div class="nv-settings-row">
                 <span>한글 폰트</span>
                 <select id="fontSelectKo" class="nv-select" onchange="changeScriptFont('ko', this.value)">
-                  <option value='-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "SF Pro Text", sans-serif'>Apple SD Gothic Neo</option>
-                  <option value='"AppleMyungjo", "Batang", serif'>Apple 명조</option>
-                  <option value='"Nanum Gothic", sans-serif'>나눔고딕</option>
+                  <option value='-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "SF Pro Text", sans-serif'>Apple SD Gothic Neo (기본)</option>
+                  <option value='"Noto Serif KR", "AppleMyungjo", "Batang", serif'>명조 (Noto Serif KR)</option>
+                  <option value='"Gowun Batang", "AppleMyungjo", serif'>고운바탕 (Gowun Batang)</option>
                 </select>
               </div>
               <div class="nv-settings-row">
@@ -4007,7 +4023,18 @@
                 </label>
               </div>
               <div class="nv-settings-row">
-                <span>중국어 음성</span>
+                <span>Azure 신경망 음성</span>
+                <select id="settingsAzureVoiceSelect" class="nv-select" onchange="changeAzureVoiceSelection(this.value)">
+                  <option value="zh-CN-XiaoxiaoNeural">Xiaoxiao (여성 · 기본)</option>
+                  <option value="zh-CN-YunxiNeural">Yunxi (남성 · 자연스러움)</option>
+                  <option value="zh-CN-XiaoyiNeural">Xiaoyi (여성 · 밝은 구어)</option>
+                  <option value="zh-CN-YunjianNeural">Yunjian (남성 · 차분함)</option>
+                  <option value="zh-CN-YunyangNeural">Yunyang (남성 · 뉴스/또렷)</option>
+                  <option value="zh-CN-XiaochenNeural">Xiaochen (여성 · 일상 대화)</option>
+                </select>
+              </div>
+              <div class="nv-settings-row">
+                <span>기기 기본 음성 (폴백)</span>
                 <select id="settingsVoiceSelect" class="nv-select" onchange="changeVoiceSelection(this.value)"></select>
               </div>
               <div class="nv-slider-row">
@@ -4222,7 +4249,7 @@
         withSuccessHandler(fn) { onSuccess = fn; return client; },
         withFailureHandler(fn) { onFailure = fn; return client; }
       };
-      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech"].forEach(method => {
+      ["webAppGetInitData", "webAppMarkReviewed", "webAppTranslateExample", "webAppRegisterChars", "webAppFillGroup", "webAppToggleBookmark", "webAppReanalyzeCharacter", "webAppMoveCharacterGroup", "webAppExcludeCharacterGroup", "webAppMergeSplitGroup", "webAppDeleteExample", "webAppEnqueueJob", "webAppGetJobStatus", "webAppCancelJob", "webAppRetryJob", "webAppKickWorker", "webAppRefreshJobQueue", "webAppGetRootCandidates", "webAppApplyTradAnnotation", "webAppBatchOrganizeSeries", "webAppMergeChildIntoParent", "webAppSetSecondaryParent", "webAppUpdateExplanation", "webAppAppendExplanationTerms", "webAppDedupeGroup", "webAppGetApiLogs", "webAppScanStarLineage", "webAppMarkStarLineageDone", "webAppSynthesizeSpeech", "webAppSaveReviewOrder"].forEach(method => {
         client[method] = function(...args) {
           const bodyStr = JSON.stringify({ action: method, args });
           const fetchOpts = {
@@ -4461,8 +4488,33 @@
     }
 
     function splitSegments(raw) {
-      const matches = String(raw || "").match(/[^。！？；.!?;…\r\n]+[。！？；.!?;…\r\n]?/g);
-      return (!matches || !matches.length) ? [String(raw || "").trim()] : matches.map(s => s.trim()).filter(Boolean);
+      const text = String(raw || "").trim();
+      if (!text) return [];
+      const clauseMatches = text.match(/[^。！？；，,!?;…\r\n]+[。！？；，,!?;…\r\n]*/g) || [text];
+      const balanced = [];
+      for (const piece of clauseMatches) {
+        const s = piece.trim();
+        if (!s) continue;
+        if (s.length <= 16) {
+          balanced.push(s);
+          continue;
+        }
+        const chunks = Math.ceil(s.length / 12);
+        const step = Math.ceil(s.length / chunks);
+        for (let i = 0; i < s.length; i += step) {
+          const sub = s.slice(i, i + step);
+          if (sub) balanced.push(sub);
+        }
+      }
+      const merged = [];
+      for (const seg of balanced) {
+        if (merged.length > 0 && seg.length <= 3 && (merged[merged.length - 1].length + seg.length) <= 18) {
+          merged[merged.length - 1] += seg;
+        } else {
+          merged.push(seg);
+        }
+      }
+      return merged.length ? merged : [text];
     }
 
     function syncAudioScrubber(pct) {
@@ -5813,6 +5865,29 @@
       }
       if (data.starChars) appState.starChars = new Set(data.starChars);
       if (data.mainChars) appState.mainChars = new Set(data.mainChars);
+      if (data.reviewOrderState && typeof data.reviewOrderState === "object") {
+        let localTs = 0;
+        try {
+          const localRaw = JSON.parse(localStorage.getItem(REVIEW_STATE_STORAGE_KEY) || "null");
+          localTs = Number(localRaw && localRaw.updatedAt) || 0;
+        } catch (e) {}
+        const srvTs = Number(data.reviewOrderState.updatedAt) || 0;
+        if (srvTs > localTs) {
+          appState.reviewReverse = Boolean(data.reviewOrderState.reverse);
+          appState.reviewShuffledOrder = Array.isArray(data.reviewOrderState.shuffledOrder) && data.reviewOrderState.shuffledOrder.length ? data.reviewOrderState.shuffledOrder : null;
+          appState.reviewCurrentQRow = Number(data.reviewOrderState.currentQRow) || 0;
+          appState.reviewIndex = Math.max(0, Number(data.reviewOrderState.reviewIndex) || 0);
+          try {
+            localStorage.setItem(REVIEW_STATE_STORAGE_KEY, JSON.stringify({
+              reverse: appState.reviewReverse,
+              shuffledOrder: appState.reviewShuffledOrder,
+              currentQRow: appState.reviewCurrentQRow,
+              reviewIndex: appState.reviewIndex,
+              updatedAt: srvTs
+            }));
+          } catch (e) {}
+        }
+      }
       if (data.queueItems) {
         appState.queue = data.queueItems;
         if (appState.reviewCurrentQRow) {
@@ -5939,17 +6014,26 @@
     /* Review Logic */
     const REVIEW_STATE_STORAGE_KEY = "nv_review_order_state_v1";
 
+    let _reviewOrderSyncTimer = null;
     function saveReviewOrderState() {
       try {
         const list = getOrderedQueue();
         const curItem = (list && list[appState.reviewIndex]) ? list[appState.reviewIndex] : null;
         if (curItem) appState.reviewCurrentQRow = curItem.qRow;
-        localStorage.setItem(REVIEW_STATE_STORAGE_KEY, JSON.stringify({
+        const stateObj = {
           reverse: Boolean(appState.reviewReverse),
           shuffledOrder: Array.isArray(appState.reviewShuffledOrder) && appState.reviewShuffledOrder.length ? appState.reviewShuffledOrder : null,
           currentQRow: appState.reviewCurrentQRow || 0,
-          reviewIndex: appState.reviewIndex || 0
-        }));
+          reviewIndex: appState.reviewIndex || 0,
+          updatedAt: Date.now()
+        };
+        localStorage.setItem(REVIEW_STATE_STORAGE_KEY, JSON.stringify(stateObj));
+        if (appState.secretKey && window.google && google.script && google.script.run) {
+          clearTimeout(_reviewOrderSyncTimer);
+          _reviewOrderSyncTimer = setTimeout(() => {
+            google.script.run.webAppSaveReviewOrder(appState.secretKey, stateObj);
+          }, 450);
+        }
       } catch (e) {}
     }
 
@@ -6115,10 +6199,10 @@
       const sentenceHtml = item.isNoExample
         ? `<span style="color:var(--nv-label-tertiary);font-size:16px;">예문 없음</span>`
         : segs.map((seg, sIdx) => {
-            const inner = Array.from(seg).map(ch => {
-              if (!targetSet.has(ch)) return `<span class="nv-zh-simp">${esc(ch)}</span>`;
+            const inner = Array.from(seg).map((ch, cIdx) => {
+              if (!targetSet.has(ch)) return `<span class="nv-zh-simp nv-ex-ch" data-ch-idx="${cIdx}">${esc(ch)}</span>`;
               const picked = appState.reviewSelectedChar === ch || appState.reviewSelectedChar === "ALL";
-              return `<span class="nv-target-char-mark nv-zh-simp ${picked ? "is-picked" : ""}" data-schar="${esc(ch)}" onclick="handleTargetCharClick(event, '${esc(ch).replace(/'/g, "")}', ${sIdx})">${esc(ch)}</span>`;
+              return `<span class="nv-target-char-mark nv-zh-simp nv-ex-ch ${picked ? "is-picked" : ""}" data-ch-idx="${cIdx}" data-schar="${esc(ch)}" onclick="handleTargetCharClick(event, '${esc(ch).replace(/'/g, "")}', ${sIdx})">${esc(ch)}</span>`;
             }).join("");
             const div = sIdx < segs.length - 1 ? `<span class="nv-ex-seg-div" aria-hidden="true"></span>` : "";
             return `<span class="nv-ex-seg" data-seg-idx="${sIdx}" onclick="handleSegmentTap(event, ${sIdx})">${inner}</span>${div}`;
@@ -6213,6 +6297,7 @@
       attachStrokeObserver(box);
       box.querySelectorAll(".nv-series-section").forEach(sec => syncSectionBulkLabel(sec));
       refreshSeriesStrip();
+      prefetchWordsAudioForContainer(box);
     }
 
     let pendingReviewCommit = null;
@@ -6285,7 +6370,7 @@
           void body.offsetWidth;
           body.classList.add("nv-slide-next");
         }
-        const timer = setTimeout(() => flushPendingReviewCommit(), 3200);
+        const timer = setTimeout(() => flushPendingReviewCommit(), 5000);
         pendingReviewCommit = {
           qRow,
           item,
@@ -6297,7 +6382,7 @@
         };
         showBanner("복습 완료됨", {
           actionLabel: "실행 취소",
-          duration: 3200,
+          duration: 5000,
           onAction: undoCompleteReviewItem
         });
       };
@@ -7896,6 +7981,7 @@
         requestAnimationFrame(() => { body.scrollTop = top.scrollTop; });
       }
       refreshSeriesStrip();
+      prefetchWordsAudioForContainer(body);
     }
 
     function closeSeriesSheet() {
@@ -8168,7 +8254,10 @@
         item.classList.add("is-open");
         chev?.classList.add("is-open");
         requestAnimationFrame(() => {
-          if (g && disc.classList.contains("is-open")) attachStrokeObserver(slot);
+          if (g && disc.classList.contains("is-open")) {
+            attachStrokeObserver(slot);
+            prefetchWordsAudioForContainer(slot);
+          }
           refreshSeriesStrip();
         });
       }
@@ -9940,6 +10029,8 @@
       audioEl: null,
       currentBlobUrl: null,
       fallbackTimer: null,
+      charRafId: 0,
+      charFallbackTimer: null,
       unlocked: false,
       activeSegments: [],
       segIdx: 0,
@@ -10031,9 +10122,24 @@
       } catch (e) {}
     }
 
+    function getAzureVoice() {
+      return localStorage.getItem("nv_azure_voice") || "zh-CN-XiaoxiaoNeural";
+    }
+
+    function changeAzureVoiceSelection(voice) {
+      const v = String(voice || "zh-CN-XiaoxiaoNeural").trim();
+      localStorage.setItem("nv_azure_voice", v);
+      const sel = document.getElementById("settingsAzureVoiceSelect");
+      if (sel && sel.value !== v) sel.value = v;
+      showBanner("Azure 음성이 변경되었습니다.");
+    }
+
     function getExampleSegments(item) {
       if (!item || !item.example) return [];
       if (Array.isArray(item.segments) && item.segments.length > 0 && item.segments.join("") === item.example) {
+        if (item.segments.length === 1 && item.example.length > 18) {
+          return splitSegments(item.example);
+        }
         return item.segments;
       }
       return splitSegments(item.example);
@@ -10055,7 +10161,51 @@
       if (loopBtn) loopBtn.classList.toggle("is-on", ttsState.repeat);
     }
 
+    function stopCharHighlightLoop() {
+      if (ttsState.charRafId) { cancelAnimationFrame(ttsState.charRafId); ttsState.charRafId = 0; }
+      if (ttsState.charFallbackTimer) { clearInterval(ttsState.charFallbackTimer); ttsState.charFallbackTimer = null; }
+      document.querySelectorAll(".nv-ex-ch.is-speaking-ch").forEach(el => el.classList.remove("is-speaking-ch"));
+    }
+
+    function highlightSpeakingChar(segIdx, charIdx) {
+      document.querySelectorAll(".nv-ex-ch.is-speaking-ch").forEach(el => el.classList.remove("is-speaking-ch"));
+      if (segIdx < 0 || charIdx < 0) return;
+      document.querySelectorAll(`.nv-ex-seg[data-seg-idx="${segIdx}"] .nv-ex-ch[data-ch-idx="${charIdx}"]`).forEach(el => {
+        el.classList.add("is-speaking-ch");
+      });
+    }
+
+    function startAudioCharTracking(segIdx, segText, token) {
+      stopCharHighlightLoop();
+      if (!ttsState.isReviewSentence || segIdx < 0) return;
+      const chars = Array.from(String(segText || ""));
+      if (!chars.length) return;
+      const weights = chars.map(c => /[，,、；;。！？!?…]/.test(c) ? 1.7 : (/\s/.test(c) ? 0.3 : 1.0));
+      const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+      const cum = [];
+      let acc = 0;
+      for (let i = 0; i < weights.length; i++) { acc += weights[i]; cum.push(acc / totalW); }
+
+      const tick = () => {
+        if (!ttsState.playing || token !== ttsState.gen || !ttsState.audioEl) {
+          stopCharHighlightLoop();
+          return;
+        }
+        const dur = ttsState.audioEl.duration;
+        const cur = ttsState.audioEl.currentTime;
+        if (dur && isFinite(dur) && dur > 0) {
+          const ratio = Math.max(0, Math.min(0.999, cur / dur));
+          let idx = 0;
+          while (idx < cum.length - 1 && cum[idx] < ratio) idx++;
+          highlightSpeakingChar(segIdx, idx);
+        }
+        ttsState.charRafId = requestAnimationFrame(tick);
+      };
+      ttsState.charRafId = requestAnimationFrame(tick);
+    }
+
     function highlightSpeakingSegment(segIdx) {
+      stopCharHighlightLoop();
       document.querySelectorAll(".nv-ex-seg.is-speaking").forEach(el => el.classList.remove("is-speaking"));
       if (segIdx >= 0) {
         document.querySelectorAll(`.nv-ex-seg[data-seg-idx="${segIdx}"]`).forEach(el => el.classList.add("is-speaking"));
@@ -10086,14 +10236,17 @@
 
     async function fetchAzureAudioDataUrl(payload, cacheKey) {
       if (ttsState.azureDisabled || !appState.secretKey) return null;
-      const cached = await getCachedAudio(cacheKey);
+      const voice = getAzureVoice();
+      const fullKey = voice + "::" + cacheKey;
+      const cached = await getCachedAudio(fullKey);
       if (cached) return cached;
+      const reqPayload = Object.assign({}, payload, { voice: voice });
       return new Promise(resolve => {
         google.script.run
           .withSuccessHandler(res => {
             if (res && res.available && res.audioBase64) {
               const url = `data:${res.mime || "audio/mpeg"};base64,${res.audioBase64}`;
-              putCachedAudio(cacheKey, url);
+              putCachedAudio(fullKey, url);
               resolve(url);
             } else {
               if (res && res.reason === "NO_AZURE_KEY") ttsState.azureDisabled = true;
@@ -10101,8 +10254,46 @@
             }
           })
           .withFailureHandler(() => resolve(null))
-          .webAppSynthesizeSpeech(appState.secretKey, payload);
+          .webAppSynthesizeSpeech(appState.secretKey, reqPayload);
       });
+    }
+
+    let _prefetchQueueRunning = false;
+    const _prefetchQueue = [];
+    const _prefetchEnqueuedKeys = new Set();
+
+    function prefetchWordsAudioForContainer(container) {
+      if (!container || ttsState.azureDisabled || !appState.secretKey) return;
+      const voice = getAzureVoice();
+      container.querySelectorAll(".nv-char-row:not(.is-pass) .nv-words-panel[data-words]").forEach(panel => {
+        const raw = panel.getAttribute("data-words") || "";
+        const words = raw.split(/[，,、/／\s]+/).map(s => cleanTextForSpeech(s)).filter(Boolean);
+        if (!words.length) return;
+        const cacheKey = "abab:" + words.join("|");
+        const dedupeKey = voice + "::" + cacheKey;
+        if (_prefetchEnqueuedKeys.has(dedupeKey)) return;
+        _prefetchEnqueuedKeys.add(dedupeKey);
+        _prefetchQueue.push({ payload: { mode: "abab", words: words, rate: 1.0 }, cacheKey });
+      });
+      runWordsPrefetchQueue();
+    }
+
+    async function runWordsPrefetchQueue() {
+      if (_prefetchQueueRunning) return;
+      _prefetchQueueRunning = true;
+      try {
+        while (_prefetchQueue.length > 0 && !ttsState.azureDisabled) {
+          const job = _prefetchQueue.shift();
+          const fullKey = getAzureVoice() + "::" + job.cacheKey;
+          const exists = await getCachedAudio(fullKey);
+          if (!exists) {
+            await fetchAzureAudioDataUrl(job.payload, job.cacheKey);
+            await new Promise(r => setTimeout(r, 120));
+          }
+        }
+      } finally {
+        _prefetchQueueRunning = false;
+      }
     }
 
     function speakFallbackBrowser(text, rate, token, onDone) {
@@ -10120,9 +10311,28 @@
           const v = listZhVoices().find(item => item.voiceURI === chosen || item.name === chosen);
           if (v) utter.voice = v;
         }
-        utter.onend = () => { if (token === ttsState.gen) onDone(); };
-        utter.onerror = () => { if (token === ttsState.gen) onDone(); };
-        try { window.speechSynthesis.speak(utter); } catch (e) { onDone(); }
+        const segIdxSnap = ttsState.segIdx;
+        const charsLen = Array.from(String(text || "")).length;
+        let sawBoundary = false;
+        if (ttsState.isReviewSentence && charsLen > 0) {
+          utter.onboundary = ev => {
+            if (token !== ttsState.gen) return;
+            sawBoundary = true;
+            if (typeof ev.charIndex === "number") highlightSpeakingChar(segIdxSnap, ev.charIndex);
+          };
+          let stepIdx = 0;
+          highlightSpeakingChar(segIdxSnap, 0);
+          const msPerChar = Math.max(110, Math.round(230 / Math.max(0.5, rate || 1.0)));
+          ttsState.charFallbackTimer = setInterval(() => {
+            if (!ttsState.playing || token !== ttsState.gen) { stopCharHighlightLoop(); return; }
+            if (sawBoundary) { clearInterval(ttsState.charFallbackTimer); ttsState.charFallbackTimer = null; return; }
+            stepIdx++;
+            if (stepIdx < charsLen) highlightSpeakingChar(segIdxSnap, stepIdx);
+          }, msPerChar);
+        }
+        utter.onend = () => { stopCharHighlightLoop(); if (token === ttsState.gen) onDone(); };
+        utter.onerror = () => { stopCharHighlightLoop(); if (token === ttsState.gen) onDone(); };
+        try { window.speechSynthesis.speak(utter); } catch (e) { stopCharHighlightLoop(); onDone(); }
       }, 60);
     }
 
@@ -10178,6 +10388,7 @@
         ttsState.audioEl.onerror = () => speakFallbackBrowser(cleanSeg, getAudioRate(), token, advance);
         try {
           await ttsState.audioEl.play();
+          if (ttsState.isReviewSentence) startAudioCharTracking(ttsState.segIdx, rawSeg, token);
           return;
         } catch (e) {}
       }
@@ -10417,6 +10628,8 @@
       }
 
       refreshVoiceSelectors();
+      const azSel = document.getElementById("settingsAzureVoiceSelect");
+      if (azSel) azSel.value = getAzureVoice();
       if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
         window.speechSynthesis.addEventListener("voiceschanged", refreshVoiceSelectors);
       }
