@@ -4490,26 +4490,15 @@
     function splitSegments(raw) {
       const text = String(raw || "").trim();
       if (!text) return [];
-      const clauseMatches = text.match(/[^。！？；，,!?;…\r\n]+[。！？；，,!?;…\r\n]*/g) || [text];
-      const balanced = [];
-      for (const piece of clauseMatches) {
-        const s = piece.trim();
-        if (!s) continue;
-        if (s.length <= 16) {
-          balanced.push(s);
-          continue;
-        }
-        const chunks = Math.ceil(s.length / 12);
-        const step = Math.ceil(s.length / chunks);
-        for (let i = 0; i < s.length; i += step) {
-          const sub = s.slice(i, i + step);
-          if (sub) balanced.push(sub);
-        }
-      }
+      // 문장부호(。！？；，,!?;…) 및 공백(\s+) 경계에서만 구·절 단위로 분할 (단어 중간 글자 수 절단 금지)
+      const rawPieces = text.match(/[^。！？；，,!?;…\r\n\s]+[。！？；，,!?;…\r\n\s]*/g) || [text];
+      const cleaned = rawPieces.map(s => s.trim()).filter(Boolean);
       const merged = [];
-      for (const seg of balanced) {
-        if (merged.length > 0 && seg.length <= 3 && (merged[merged.length - 1].length + seg.length) <= 18) {
-          merged[merged.length - 1] += seg;
+      for (const seg of cleaned) {
+        if (merged.length > 0 && seg.length <= 3 && (merged[merged.length - 1].length + seg.length) <= 16) {
+          const prev = merged[merged.length - 1];
+          const needsSpace = /[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(seg);
+          merged[merged.length - 1] = prev + (needsSpace ? " " : "") + seg;
         } else {
           merged.push(seg);
         }
