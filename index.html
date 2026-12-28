@@ -4138,6 +4138,71 @@
       border-radius: 6px;
       transition: background-color 180ms var(--nv-ease-std);
     }
+    @keyframes nvRowWhiteFlash {
+      0% { background-color: rgba(255, 255, 255, 0.72); }
+      45% { background-color: rgba(255, 255, 255, 0.36); }
+      100% { background-color: transparent; }
+    }
+    .nv-char-row.is-focus-flash,
+    .nv-char-row.is-focus-flash > .nv-char-swipe-track {
+      animation: nvRowWhiteFlash 720ms ease-out;
+    }
+    .nv-quiz-match-grid.is-triple {
+      grid-template-columns: 0.72fr 0.92fr 1.55fr;
+      gap: 6px;
+    }
+    .nv-quiz-match-grid.is-triple .nv-quiz-match-card {
+      padding: 5px 5px;
+      font-size: calc(12px * var(--nv-quiz-scale, 1));
+    }
+    .nv-quiz-match-grid.is-triple .nv-quiz-match-card.is-zh {
+      font-size: calc(var(--nv-word-size) * 1.15 * var(--nv-quiz-scale, 1));
+    }
+    .nv-quiz-match-grid.is-triple .nv-quiz-match-card.is-py {
+      font-size: calc(var(--nv-pinyin-size) * 0.96 * var(--nv-quiz-scale, 1));
+    }
+    .nv-quiz-match-done-item.is-missed {
+      border-color: var(--nv-system-red);
+      background: rgba(255, 59, 48, 0.11);
+    }
+    /* Quiz Font Scale (--nv-quiz-scale) */
+    #quizStage {
+      --nv-quiz-scale: 1;
+    }
+    #quizStage .nv-quiz-prompt-zh { font-size: calc(var(--nv-example-size) * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-prompt-word { font-size: calc(var(--nv-hanzi-size) * 0.92 * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-prompt-gloss { font-size: calc(var(--nv-gloss-size) * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-opt-main { font-size: calc(var(--nv-hanzi-size) * 0.84 * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-opt-gloss-txt { font-size: calc(var(--nv-gloss-size) * 0.94 * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-match-card { font-size: calc(13px * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-match-card.is-zh { font-size: calc(var(--nv-word-size) * 1.15 * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-match-card.is-py { font-size: calc(var(--nv-pinyin-size) * 1.05 * var(--nv-quiz-scale)); }
+    #quizStage .nv-quiz-compare-row,
+    #quizStage .nv-quiz-match-done-item { font-size: calc(13.5px * var(--nv-quiz-scale)); }
+    /* Dark High Contrast Mode (Quiz Tab Only, Toggleable) */
+    body.dark.is-quiz-hc #quizStage .nv-quiz-card {
+      background: #141416;
+      border-color: #545458;
+    }
+    body.dark.is-quiz-hc #quizStage .nv-quiz-opt,
+    body.dark.is-quiz-hc #quizStage .nv-quiz-match-card,
+    body.dark.is-quiz-hc #quizStage .nv-tone-btn {
+      background: #202024;
+      border-color: #5C5C62;
+      color: #FFFFFF;
+    }
+    body.dark.is-quiz-hc #quizStage .nv-pinyin,
+    body.dark.is-quiz-hc #quizStage .nv-quiz-revealed-trans,
+    body.dark.is-quiz-hc #quizStage .nv-quiz-word-chip,
+    body.dark.is-quiz-hc #quizStage .nv-quiz-match-done-head,
+    body.dark.is-quiz-hc #quizStage .nv-quiz-compare-row {
+      color: #F5F5F7 !important;
+    }
+    body.dark.is-quiz-hc #quizStage [style*="nv-label-tertiary"],
+    body.dark.is-quiz-hc #quizStage [style*="nv-label-secondary"] {
+      color: #D1D1D6 !important;
+    }
+
 
 
   </style>
@@ -4203,6 +4268,17 @@
         </div>
         <input id="menuQuizOrphanRange" type="range" min="0" max="50" step="10" value="30" oninput="onQuizOrphanInput(this.value)" onchange="onQuizOrphanCommit(this.value)" />
       </div>
+      <div class="nv-quiz-overflow-slider" onclick="event.stopPropagation()">
+        <div class="nv-quiz-overflow-slider-head">
+          <span>퀴즈 글자 크기</span>
+          <span id="menuQuizScaleVal" class="nv-num" style="color:var(--nv-accent);font-weight:700;">100%</span>
+        </div>
+        <input id="menuQuizScaleRange" type="range" min="90" max="140" step="5" value="100" oninput="onQuizFontScaleInput(this.value)" onchange="onQuizFontScaleCommit(this.value)" />
+      </div>
+      <button id="menuQuizHighContrast" class="nv-popover-item" role="menuitem" onclick="toggleQuizHighContrast()">
+        <span>다크 고대비</span>
+        <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
       <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); openQuizExcludedSheet()">
         <span>제외된 항목 관리</span>
         <span id="menuQuizExcludedCnt" class="nv-popover-meta nv-num">0</span>
@@ -7230,13 +7306,48 @@
     let pendingReviewCommit = null;
     let isCompletingReview = false;
 
+    const OFFLINE_REV_QUEUE_KEY = "nv_offline_reviewed_qrows_v1";
+    function enqueueOfflineReviewDone(qRow) {
+      try {
+        const arr = JSON.parse(localStorage.getItem(OFFLINE_REV_QUEUE_KEY) || "[]");
+        const set = new Set(Array.isArray(arr) ? arr : []);
+        set.add(Number(qRow));
+        localStorage.setItem(OFFLINE_REV_QUEUE_KEY, JSON.stringify(Array.from(set)));
+      } catch (e) {}
+    }
+    let _flushingOfflineRevs = false;
+    function flushOfflineReviewQueue() {
+      if (_flushingOfflineRevs || !appState.secretKey || navigator.onLine === false) return;
+      let arr = [];
+      try { arr = JSON.parse(localStorage.getItem(OFFLINE_REV_QUEUE_KEY) || "[]"); } catch (e) {}
+      if (!Array.isArray(arr) || !arr.length) return;
+      _flushingOfflineRevs = true;
+      const qRow = arr[0];
+      google.script.run
+        .withSuccessHandler(() => {
+          _flushingOfflineRevs = false;
+          try {
+            const cur = JSON.parse(localStorage.getItem(OFFLINE_REV_QUEUE_KEY) || "[]");
+            const next = (Array.isArray(cur) ? cur : []).filter(r => Number(r) !== Number(qRow));
+            localStorage.setItem(OFFLINE_REV_QUEUE_KEY, JSON.stringify(next));
+            if (next.length) setTimeout(flushOfflineReviewQueue, 250);
+          } catch (e) {}
+        })
+        .withFailureHandler(() => { _flushingOfflineRevs = false; })
+        .webAppMarkReviewed(appState.secretKey, qRow, true);
+    }
+
     function flushPendingReviewCommit() {
       if (!pendingReviewCommit) return;
       const pending = pendingReviewCommit;
       pendingReviewCommit = null;
       clearTimeout(pending.timer);
+      if (navigator.onLine === false) {
+        enqueueOfflineReviewDone(pending.qRow);
+        return;
+      }
       google.script.run
-        .withFailureHandler(err => showBanner("저장 실패: " + err.message))
+        .withFailureHandler(() => enqueueOfflineReviewDone(pending.qRow))
         .webAppMarkReviewed(appState.secretKey, pending.qRow, true);
     }
 
@@ -9018,7 +9129,30 @@
       attachStrokeObserver(body);
       body.querySelectorAll(".nv-series-section").forEach(sec => syncSectionBulkLabel(sec));
       if (resetScroll) {
-        body.scrollTop = 0;
+        const focusCh = (top && top.focusChar) ? String(top.focusChar) : "";
+        let centered = false;
+        if (focusCh) {
+          const targetRow = Array.from(body.querySelectorAll(".nv-char-row[data-char]")).find(el => el.getAttribute("data-char") === focusCh);
+          if (targetRow) {
+            centered = true;
+            // Instant center placement (no smooth scroll animation) + brief white flash
+            const centerNow = () => {
+              const bRect = body.getBoundingClientRect();
+              const rRect = targetRow.getBoundingClientRect();
+              const nextTop = body.scrollTop + (rRect.top - bRect.top) - (body.clientHeight / 2) + (rRect.height / 2);
+              body.scrollTop = Math.max(0, nextTop);
+            };
+            centerNow();
+            requestAnimationFrame(() => {
+              centerNow();
+              targetRow.classList.remove("is-focus-flash");
+              void targetRow.offsetWidth;
+              targetRow.classList.add("is-focus-flash");
+              setTimeout(() => targetRow.classList.remove("is-focus-flash"), 760);
+            });
+          }
+        }
+        if (!centered) body.scrollTop = 0;
       } else if (top && typeof top.scrollTop === "number") {
         requestAnimationFrame(() => { body.scrollTop = top.scrollTop; });
       }
@@ -12114,6 +12248,7 @@
       word: "단어 빈칸",
       match_wd: "짝짓기(단어↔뜻)",
       match_py: "짝짓기(한자↔병음)",
+      match_tri: "짝짓기(한자↔병음↔뜻)",
       tone: "성조 함정",
       meaning: "한자 뜻",
       char_to_meaning: "한자→뜻"
@@ -12121,14 +12256,16 @@
 
     const quizState = {
       activeTypes: ["sentence", "word", "match", "tone"],
-      matchSubMode: "match_wd", // "match_wd" | "match_py"
+      matchSubMode: "match_wd", // "match_wd" | "match_py" | "match_tri"
       matchFlipped: false,
       matchOrphanPct: 30,       // 0 ~ 50 (%)
+      fontScalePct: 100,        // 90 ~ 140 (%)
+      darkHighContrast: false,
       choiceCount: 4,           // 2 ~ 30
       freqMin: 1,               // 1 ~ 10
       freqMax: 10,              // 1 ~ 10
       starOnly: false,
-      excluded: { sentence: [], word: [], match_wd: [], match_py: [], tone: [], meaning: [], char_to_meaning: [] },
+      excluded: { sentence: [], word: [], match_wd: [], match_py: [], match_tri: [], tone: [], meaning: [], char_to_meaning: [] },
       stats: {},                // key -> { right, wrong, lastAt }
       updatedAt: 0,
       currentQ: null,
@@ -12155,9 +12292,11 @@
             const valid = ui.activeTypes.filter(t => QUIZ_TYPES_META[t]);
             if (valid.length) quizState.activeTypes = valid;
           }
-          if (ui.matchSubMode === "match_wd" || ui.matchSubMode === "match_py") quizState.matchSubMode = ui.matchSubMode;
+          if (ui.matchSubMode === "match_wd" || ui.matchSubMode === "match_py" || ui.matchSubMode === "match_tri") quizState.matchSubMode = ui.matchSubMode;
           quizState.matchFlipped = Boolean(ui.matchFlipped);
           if (ui.matchOrphanPct !== undefined) quizState.matchOrphanPct = Math.max(0, Math.min(50, Math.round((Number(ui.matchOrphanPct) || 0) / 10) * 10));
+          if (ui.fontScalePct !== undefined) quizState.fontScalePct = Math.max(90, Math.min(140, Math.round((Number(ui.fontScalePct) || 100) / 5) * 5));
+          quizState.darkHighContrast = Boolean(ui.darkHighContrast);
           if (ui.choiceCount) quizState.choiceCount = Math.max(2, Math.min(30, Number(ui.choiceCount) || 4));
           if (ui.freqMin) quizState.freqMin = Math.max(1, Math.min(10, Number(ui.freqMin) || 1));
           if (ui.freqMax) quizState.freqMax = Math.max(quizState.freqMin, Math.min(10, Number(ui.freqMax) || 10));
@@ -12187,6 +12326,8 @@
           matchSubMode: quizState.matchSubMode,
           matchFlipped: quizState.matchFlipped,
           matchOrphanPct: quizState.matchOrphanPct,
+          fontScalePct: quizState.fontScalePct,
+          darkHighContrast: quizState.darkHighContrast,
           choiceCount: quizState.choiceCount,
           freqMin: quizState.freqMin,
           freqMax: quizState.freqMax,
@@ -12335,6 +12476,14 @@
       const orpVal = document.getElementById("menuQuizOrphanVal");
       if (orpInp) orpInp.value = String(quizState.matchOrphanPct);
       if (orpVal) orpVal.textContent = quizState.matchOrphanPct > 0 ? `최대 ${quizState.matchOrphanPct}%` : "0%";
+      const scInp = document.getElementById("menuQuizScaleRange");
+      const scVal = document.getElementById("menuQuizScaleVal");
+      if (scInp) scInp.value = String(quizState.fontScalePct);
+      if (scVal) scVal.textContent = `${quizState.fontScalePct}%`;
+      const stg = document.getElementById("quizStage");
+      if (stg) stg.style.setProperty("--nv-quiz-scale", String((quizState.fontScalePct || 100) / 100));
+      document.body.classList.toggle("is-quiz-hc", Boolean(quizState.darkHighContrast));
+      document.getElementById("menuQuizHighContrast")?.classList.toggle("is-checked", Boolean(quizState.darkHighContrast));
       document.getElementById("quizStrokeBtn")?.classList.toggle("is-on", appState.strokeAuto);
       updateQuizExcludedBadge();
     }
@@ -12412,12 +12561,33 @@
     }
 
     function toggleQuizMatchSubMode() {
-      quizState.matchSubMode = quizState.matchSubMode === "match_wd" ? "match_py" : "match_wd";
+      quizState.matchSubMode = quizState.matchSubMode === "match_wd"
+        ? "match_py"
+        : (quizState.matchSubMode === "match_py" ? "match_tri" : "match_wd");
       persistQuizUiPrefs();
       syncQuizControlsUi();
       if (quizState.currentQ && !quizState.currentQ.graded && quizState.currentQ.baseType === "match") {
         dealNextQuizQuestion(true);
       }
+    }
+
+    function onQuizFontScaleInput(val) {
+      quizState.fontScalePct = Math.max(90, Math.min(140, Math.round((Number(val) || 100) / 5) * 5));
+      const el = document.getElementById("menuQuizScaleVal");
+      if (el) el.textContent = `${quizState.fontScalePct}%`;
+      const stg = document.getElementById("quizStage");
+      if (stg) stg.style.setProperty("--nv-quiz-scale", String(quizState.fontScalePct / 100));
+    }
+
+    function onQuizFontScaleCommit(val) {
+      onQuizFontScaleInput(val);
+      persistQuizUiPrefs();
+    }
+
+    function toggleQuizHighContrast() {
+      quizState.darkHighContrast = !quizState.darkHighContrast;
+      persistQuizUiPrefs();
+      syncQuizControlsUi();
     }
 
     function toggleQuizMatchFlip() {
@@ -12931,6 +13101,30 @@
       };
     }
 
+    function buildSeriesConcentratedOrder(availRows, statPrefix) {
+      const byRoot = new Map();
+      for (const r of availRows) {
+        if (!byRoot.has(r.root)) byRoot.set(r.root, []);
+        byRoot.get(r.root).push(r);
+      }
+      const rootGroups = Array.from(byRoot.entries()).map(([root, rows]) => ({
+        root,
+        rows: shuffleArr(rows),
+        size: rows.length
+      }));
+      // Weight larger series heavily so match_py & match_tri stay concentrated in 1~2 phonetic series
+      const firstGrp = weightedPick(rootGroups, g => {
+        const avgStat = g.rows.reduce((s, r) => s + getStatWeight(`${statPrefix}:${r.simp}`, r.simp), 0) / Math.max(1, g.rows.length);
+        const sizeBoost = g.size >= 5 ? 4.0 : (g.size >= 3 ? 1.8 : 0.45);
+        return avgStat * sizeBoost;
+      });
+      const restGrps = shuffleArr(rootGroups.filter(g => g.root !== firstGrp.root))
+        .sort((a, b) => (b.size >= 4 ? 1 : 0) - (a.size >= 4 ? 1 : 0));
+      let ordered = firstGrp.rows.slice();
+      for (const g of restGrps) ordered = ordered.concat(g.rows);
+      return { anchor: firstGrp.rows[0], orderedPool: ordered };
+    }
+
     function generateMatchQuestion(targets, allPoolRows, N) {
       const sub = quizState.matchSubMode;
       const orphanPct = Number(quizState.matchOrphanPct) || 0;
@@ -12941,17 +13135,116 @@
         return { validCount: Math.max(2, total - orp), orphanCount: orp };
       };
 
-      if (sub === "match_py") {
+      if (sub === "match_tri") {
+        const avail = targets.filter(r => extractFirstPinyinReading(r.pinyin) && hasQuizMeaningV2(r.simp) && !isExcludedItem("match_tri", r.simp));
+        if (avail.length < 2) return null;
+        const { anchor, orderedPool } = buildSeriesConcentratedOrder(avail, "match_tri");
+        const actualN = Math.min(N, orderedPool.length);
+        let { validCount, orphanCount } = calcSplit(actualN);
+        while (orphanCount > 0 && validCount + orphanCount * 3 > orderedPool.length) {
+          orphanCount--;
+          validCount = Math.min(actualN, orderedPool.length - orphanCount * 3);
+        }
+
+        const usedSimp = new Set();
+        const validRows = [];
+        for (const r of orderedPool) {
+          if (validRows.length >= validCount) break;
+          if (usedSimp.has(r.simp)) continue;
+          usedSimp.add(r.simp);
+          validRows.push(r);
+        }
+
+        const getGloss = r => {
+          const pk = _quizPackMem.get(r.simp);
+          return (pk && Array.isArray(pk.meanings) && pk.meanings.length) ? pk.meanings[0] : sanitizeMeaningNoRadical(r.meaning);
+        };
+        const validPys = new Set(validRows.map(r => extractFirstPinyinReading(r.pinyin).toLowerCase()));
+        const orpC1 = [], orpC2 = [], orpC3 = [];
+        if (orphanCount > 0) {
+          for (const r of orderedPool) {
+            if (orpC1.length >= orphanCount) break;
+            if (usedSimp.has(r.simp)) continue;
+            usedSimp.add(r.simp);
+            orpC1.push(r);
+          }
+          for (const r of orderedPool) {
+            if (orpC2.length >= orpC1.length) break;
+            if (usedSimp.has(r.simp)) continue;
+            const py = extractFirstPinyinReading(r.pinyin).toLowerCase();
+            if (validPys.has(py)) continue;
+            usedSimp.add(r.simp);
+            orpC2.push(r);
+          }
+          for (const r of orderedPool) {
+            if (orpC3.length >= orpC2.length) break;
+            if (usedSimp.has(r.simp)) continue;
+            usedSimp.add(r.simp);
+            orpC3.push(r);
+          }
+          const minOrp = Math.min(orpC1.length, orpC2.length, orpC3.length);
+          orpC1.length = minOrp; orpC2.length = minOrp; orpC3.length = minOrp;
+        }
+
+        const pairs = validRows.map((r, idx) => {
+          const firstPy = extractFirstPinyinReading(r.pinyin);
+          const gloss = getGloss(r);
+          return {
+            id: "p_" + idx,
+            itemKey: r.simp,
+            leftText: r.simp,
+            midText: firstPy,
+            rightText: gloss,
+            fullPinyin: r.pinyin || firstPy,
+            row: r,
+            matched: false,
+            missed: false,
+            hadMistake: false,
+            expanded: false
+          };
+        });
+
+        const mkOrp = (arr, sideTag) => arr.map((r, idx) => {
+          const firstPy = extractFirstPinyinReading(r.pinyin);
+          return { id: `o${sideTag}_${idx}`, side: sideTag, itemKey: r.simp, leftText: r.simp, midText: firstPy, rightText: getGloss(r), fullPinyin: r.pinyin || firstPy, row: r, expanded: false };
+        });
+        const orphanPairs = mkOrp(orpC1, "L").concat(mkOrp(orpC2, "M"), mkOrp(orpC3, "R"));
+
+        const leftCards = shuffleArr(
+          pairs.map(p => ({ cid: "L_" + p.id, pairId: p.id, text: p.leftText, isOrphan: false, removed: false }))
+          .concat(orpC1.map((r, idx) => ({ cid: "OL_" + idx, pairId: "oL_" + idx, text: r.simp, isOrphan: true, removed: false })))
+        );
+        const midCards = shuffleArr(
+          pairs.map(p => ({ cid: "M_" + p.id, pairId: p.id, text: p.midText, isOrphan: false, removed: false }))
+          .concat(orpC2.map((r, idx) => ({ cid: "OM_" + idx, pairId: "oM_" + idx, text: extractFirstPinyinReading(r.pinyin), isOrphan: true, removed: false })))
+        );
+        const rightCards = shuffleArr(
+          pairs.map(p => ({ cid: "R_" + p.id, pairId: p.id, text: p.rightText, isOrphan: false, removed: false }))
+          .concat(orpC3.map((r, idx) => ({ cid: "OR_" + idx, pairId: "oR_" + idx, text: getGloss(r), isOrphan: true, removed: false })))
+        );
+
+        return {
+          baseType: "match",
+          subMode: "match_tri",
+          excludeBucket: "match_tri",
+          statKey: `match_tri:${anchor.simp}`,
+          pairs,
+          orphanPairs,
+          leftCards,
+          midCards,
+          rightCards,
+          selLeftCid: null,
+          selMidCid: null,
+          selRightCid: null,
+          graded: false
+        };
+      } else if (sub === "match_py") {
         const avail = targets.filter(r => extractFirstPinyinReading(r.pinyin) && !isExcludedItem("match_py", r.simp));
         if (avail.length < 2) return null;
-        const anchor = weightedPick(avail, r => getStatWeight(`match_py:${r.simp}`, r.simp));
-        const sameFirst = shuffleArr(avail.filter(r => r.root === anchor.root && r.simp !== anchor.simp));
-        const others = shuffleArr(avail.filter(r => r.root !== anchor.root && r.simp !== anchor.simp));
-        const orderedPool = [anchor].concat(sameFirst, others);
+        const { anchor, orderedPool } = buildSeriesConcentratedOrder(avail, "match_py");
 
         const actualN = Math.min(N, orderedPool.length);
         let { validCount, orphanCount } = calcSplit(actualN);
-        // Need validCount + 2*orphanCount distinct rows for left-only + right-only orphans
         while (orphanCount > 0 && validCount + orphanCount * 2 > orderedPool.length) {
           orphanCount--;
           validCount = Math.min(actualN, orderedPool.length - orphanCount * 2);
@@ -13004,6 +13297,7 @@
             matchNorm: firstPy.toLowerCase(),
             row: r,
             matched: false,
+            missed: false,
             hadMistake: false,
             expanded: false
           };
@@ -13118,6 +13412,7 @@
           matchNorm: x.gloss.toLowerCase(),
           row: x.row,
           matched: false,
+          missed: false,
           hadMistake: false,
           expanded: false
         }));
@@ -13436,13 +13731,10 @@
       const radHtml = rads.map(rad => `<span class="nv-radical-inline" style="margin-right:4px;" onclick="showRadicalToast(event, '${esc(rad).replace(/'/g, "")}')">[${esc(rad)}]</span>`).join("");
       const sentClean = row.sentence && row.sentence !== "-" ? row.sentence : "";
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            ${radHtml}
-            ${row.hunum && row.hunum !== "-" ? `<span style="font-size:12px;color:var(--nv-label-tertiary);">${esc(row.hunum)}</span>` : ""}
-            <span style="font-size:11.5px;color:var(--nv-label-tertiary);">성부 ${esc(row.root)} · 빈도 ${esc(row.usage || "-")}</span>
-          </div>
-          <button type="button" class="nv-icon-btn" style="width:28px;height:28px;font-size:15px;font-weight:700;" data-openroot="${esc(row.root)}" data-focuschar="${esc(row.simp)}" onclick="openSeriesSheetByRoot(event, this.getAttribute('data-openroot'), '', this.getAttribute('data-focuschar'))" title="해성계 열기">↗</button>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+          ${radHtml}
+          ${row.hunum && row.hunum !== "-" ? `<span style="font-size:12px;color:var(--nv-label-tertiary);">${esc(row.hunum)}</span>` : ""}
+          <span style="font-size:11.5px;color:var(--nv-label-tertiary);">성부 ${esc(row.root)} · 빈도 ${esc(row.usage || "-")}</span>
         </div>
         <div style="color:var(--nv-label-primary);line-height:1.5;">${esc(cleaned || "-")}</div>
         ${buildQuizWordsLineHtml(row)}
@@ -13873,50 +14165,72 @@
       renderCurrentQuizCard();
     }
 
-    /* ----- N x N Matching Render & DOM-Preserving Interaction (with ⇄ Flip & Orphan Decoys) ----- */
+    /* ----- N x N Matching Render & DOM-Preserving Interaction (2-way & 3-way + Manual Finish) ----- */
+    function finishMatchRound() {
+      const q = quizState.currentQ;
+      if (!q || q.baseType !== "match" || q.graded) return;
+      q.graded = true;
+      q.pairs.forEach(p => {
+        if (!p.matched) {
+          p.missed = true;
+          p.hadMistake = true;
+          recordQuizResult(`${q.excludeBucket}:${p.itemKey}`, false);
+        }
+      });
+      renderCurrentQuizCard();
+    }
+
     function renderMatchQuizCard(stage, q) {
       const isPyMode = q.subMode === "match_py";
+      const isTriMode = q.subMode === "match_tri";
       const flipped = Boolean(quizState.matchFlipped);
-      const remainingValid = q.leftCards.filter(c => !c.isOrphan && !c.removed).length;
+      const totalDisplayed = q.leftCards.filter(c => !c.removed).length;
 
-      if (q.graded || remainingValid === 0) {
+      if (q.graded || totalDisplayed === 0) {
         q.graded = true;
         let autoStrokeBudget = 1;
-        const hasMistakeAny = q.pairs.some(p => p.hadMistake);
+        const hasMistakeAny = q.pairs.some(p => p.hadMistake || p.missed);
 
         const buildDoneRow = (p, pIdx, isOrphanRow) => {
           const alreadyEx = isExcludedItem(q.excludeBucket, p.itemKey);
           const tradM = String(p.row.display || "").match(/\(([^)]+)\)/);
           const tradTxt = tradM ? `(${tradM[1]})` : "";
           const hunumTxt = (p.row.hunum && p.row.hunum !== "-") ? p.row.hunum : "";
+          const charPyTxt = (p.row.pinyin && p.row.pinyin !== "-") ? p.row.pinyin : "";
           const charBmOn = Boolean(appState.bookmarkById["ch_" + p.row.rowNum]);
-          const shouldAuto = !isOrphanRow && autoStrokeBudget > 0 && (!hasMistakeAny || p.hadMistake);
+          const shouldAuto = !isOrphanRow && autoStrokeBudget > 0 && (!hasMistakeAny || p.hadMistake || p.missed);
           if (shouldAuto) autoStrokeBudget--;
 
-          const midHtml = isPyMode
-            ? `
+          let midHtml = "";
+          if (isPyMode || isTriMode) {
+            midHtml = `
               <div style="min-width:0;">
                 <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">
                   ${tradTxt ? `<span class="nv-zh-trad">${esc(tradTxt)}</span>` : ""}
-                  <span class="nv-pinyin" style="font-size:14.5px;color:var(--nv-label-primary);">${esc(p.fullPinyin)}</span>
+                  <span class="nv-pinyin" style="font-size:14.5px;color:var(--nv-label-primary);">${esc(p.fullPinyin || charPyTxt)}</span>
                   ${hunumTxt ? `<span style="font-size:12px;color:var(--nv-label-secondary);">${esc(hunumTxt)}</span>` : ""}
                 </div>
-                <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(sanitizeMeaningNoRadical(p.row.meaning))}</div>
+                <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(isTriMode ? p.rightText : sanitizeMeaningNoRadical(p.row.meaning))}</div>
               </div>
-            `
-            : `
-              <div style="min-width:0;">
+            `;
+          } else {
+            midHtml = `
+              <div class="nv-quiz-words-line" data-words="${esc(p.rightText)}" style="margin-top:0;margin-left:0;padding:0;min-width:0;display:block;">
                 <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">
                   <strong class="nv-zh-simp" style="font-size:16px;">${esc(p.rightText)}</strong>
                   ${p.pinyin ? `<span class="nv-pinyin" style="font-size:12px;color:var(--nv-label-tertiary);">${esc(p.pinyin)}</span>` : ""}
+                </div>
+                <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:1px;">
+                  ${charPyTxt ? `<span class="nv-pinyin" style="font-size:12px;color:var(--nv-accent);">${esc(charPyTxt)}</span>` : ""}
                   ${hunumTxt ? `<span style="font-size:11.5px;color:var(--nv-label-tertiary);">${esc(hunumTxt)}</span>` : ""}
                 </div>
                 <div style="font-size:12.5px;color:var(--nv-label-secondary);margin-top:2px;line-height:1.35;">${esc(p.leftText)}</div>
               </div>
             `;
+          }
 
-          const exLbl = isPyMode ? p.row.simp : p.rightText;
-          const rowCls = isOrphanRow ? "is-orphan" : (p.hadMistake ? "had-mistake" : "");
+          const exLbl = (isPyMode || isTriMode) ? p.row.simp : p.rightText;
+          const rowCls = isOrphanRow ? "is-orphan" : (p.missed ? "is-missed" : (p.hadMistake ? "had-mistake" : ""));
           const clickAttr = isOrphanRow ? `toggleMatchOrphanDetail(${pIdx})` : `toggleMatchDoneDetail(${pIdx})`;
           const dataAttr = isOrphanRow ? `data-oidx="${pIdx}"` : `data-pidx="${pIdx}"`;
           return `
@@ -13961,37 +14275,58 @@
       }
 
       const renderCol = (cards, side, extraCls) => cards.filter(c => !c.removed).map(c => {
-        const sel = (side === "L" ? q.selLeftCid === c.cid : q.selRightCid === c.cid) ? "is-selected" : "";
+        const sel = (side === "L" ? q.selLeftCid === c.cid : (side === "M" ? q.selMidCid === c.cid : q.selRightCid === c.cid)) ? "is-selected" : "";
         return `<button type="button" class="nv-quiz-match-card ${extraCls} ${sel}" data-side="${side}" data-cid="${c.cid}" onclick="tapMatchCard('${side}', '${c.cid}')"><span class="nv-quiz-match-card-inner">${esc(c.text)}</span></button>`;
       }).join("");
 
-      const colLHtml = renderCol(q.leftCards, "L", isPyMode ? "is-zh" : "");
-      const colRHtml = renderCol(q.rightCards, "R", isPyMode ? "is-py" : "is-zh");
-      const firstColHtml = flipped ? colRHtml : colLHtml;
-      const secondColHtml = flipped ? colLHtml : colRHtml;
-
-      const totalDisplayed = q.leftCards.filter(c => !c.removed).length;
-      const isTall = totalDisplayed > 8;
       const matchedCount = q.pairs.filter(p => p.matched).length;
+      const isTall = totalDisplayed > 8;
+      const nextSubLabel = isTriMode ? "단어↔뜻으로" : (isPyMode ? "3중(한·병·뜻)으로" : "한자↔병음으로");
+
+      let gridHtml = "";
+      if (isTriMode) {
+        const col1 = renderCol(q.leftCards, "L", "is-zh");
+        const col2 = renderCol(q.midCards, "M", "is-py");
+        const col3 = renderCol(q.rightCards, "R", "");
+        gridHtml = `
+          <div class="nv-quiz-match-grid is-triple ${isTall ? "is-tall" : ""}">
+            <div class="nv-quiz-match-col" id="quizMatchCol1">${col1}</div>
+            <div class="nv-quiz-match-col" id="quizMatchCol2">${col2}</div>
+            <div class="nv-quiz-match-col" id="quizMatchCol3">${col3}</div>
+          </div>
+        `;
+      } else {
+        const colLHtml = renderCol(q.leftCards, "L", isPyMode ? "is-zh" : "");
+        const colRHtml = renderCol(q.rightCards, "R", isPyMode ? "is-py" : "is-zh");
+        const firstColHtml = flipped ? colRHtml : colLHtml;
+        const secondColHtml = flipped ? colLHtml : colRHtml;
+        gridHtml = `
+          <div class="nv-quiz-match-grid ${isTall ? "is-tall" : ""}">
+            <div class="nv-quiz-match-col" id="quizMatchCol1">${firstColHtml}</div>
+            <div class="nv-quiz-match-col" id="quizMatchCol2">${secondColHtml}</div>
+          </div>
+        `;
+      }
 
       stage.innerHTML = `
         <div class="nv-quiz-card" id="activeQuizCard">
           <div class="nv-quiz-card-top">
             <span id="quizMatchRemainLbl" class="nv-num" style="font-size:12px;font-weight:600;color:var(--nv-label-tertiary);">맞힌 쌍 ${matchedCount}</span>
             <div style="display:inline-flex;align-items:center;gap:4px;">
-              <button type="button" class="nv-btn-plain nv-btn-sm" style="font-size:15px;padding:0 6px;" onclick="toggleQuizMatchFlip()" title="좌우 배치 전환" aria-label="좌우 배치 전환">⇄</button>
-              <button type="button" class="nv-btn-plain nv-btn-sm" onclick="toggleQuizMatchSubMode()">${isPyMode ? "단어↔뜻으로" : "한자↔병음으로"}</button>
+              ${!isTriMode ? `<button type="button" class="nv-btn-plain nv-btn-sm" style="font-size:15px;padding:0 6px;" onclick="toggleQuizMatchFlip()" title="좌우 배치 전환" aria-label="좌우 배치 전환">⇄</button>` : ""}
+              <button type="button" class="nv-btn-plain nv-btn-sm" onclick="toggleQuizMatchSubMode()">${nextSubLabel}</button>
             </div>
           </div>
-          <div class="nv-quiz-match-grid ${isTall ? "is-tall" : ""}">
-            <div class="nv-quiz-match-col" id="quizMatchCol1">${firstColHtml}</div>
-            <div class="nv-quiz-match-col" id="quizMatchCol2">${secondColHtml}</div>
+          ${gridHtml}
+          <div style="margin-top:10px;display:flex;justify-content:center;">
+            <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" style="min-height:34px;padding:0 16px;" onclick="finishMatchRound()">짝 없음 · 채점</button>
           </div>
         </div>
       `;
     }
 
     function toggleMatchDoneDetail(pIdx) {
+      if (Date.now() < _suppressQuizWordClickUntil) return;
       const q = quizState.currentQ;
       if (!q || !q.pairs || !q.pairs[pIdx]) return;
       const p = q.pairs[pIdx];
@@ -14006,6 +14341,7 @@
     }
 
     function toggleMatchOrphanDetail(oIdx) {
+      if (Date.now() < _suppressQuizWordClickUntil) return;
       const q = quizState.currentQ;
       if (!q || !q.orphanPairs || !q.orphanPairs[oIdx]) return;
       const p = q.orphanPairs[oIdx];
@@ -14022,71 +14358,81 @@
     function tapMatchCard(side, cid) {
       const q = quizState.currentQ;
       if (!q || q.baseType !== "match" || q.graded) return;
-      const list = side === "L" ? q.leftCards : q.rightCards;
-      const card = list.find(c => c.cid === cid && !c.removed);
+      const isTri = q.subMode === "match_tri";
+      const list = side === "L" ? q.leftCards : (side === "M" ? q.midCards : q.rightCards);
+      const card = (list || []).find(c => c.cid === cid && !c.removed);
       if (!card) return;
 
       if (side === "L") q.selLeftCid = (q.selLeftCid === cid) ? null : cid;
+      else if (side === "M") q.selMidCid = (q.selMidCid === cid) ? null : cid;
       else q.selRightCid = (q.selRightCid === cid) ? null : cid;
 
-      if (!q.selLeftCid || !q.selRightCid) {
+      const ready = isTri ? Boolean(q.selLeftCid && q.selMidCid && q.selRightCid) : Boolean(q.selLeftCid && q.selRightCid);
+      if (!ready) {
         document.querySelectorAll("#quizStage .nv-quiz-match-card").forEach(btn => {
           const s = btn.getAttribute("data-side");
           const id = btn.getAttribute("data-cid");
-          btn.classList.toggle("is-selected", (s === "L" && q.selLeftCid === id) || (s === "R" && q.selRightCid === id));
+          btn.classList.toggle("is-selected", (s === "L" && q.selLeftCid === id) || (s === "M" && q.selMidCid === id) || (s === "R" && q.selRightCid === id));
         });
         return;
       }
 
       const lCid = q.selLeftCid;
+      const mCid = q.selMidCid;
       const rCid = q.selRightCid;
       q.selLeftCid = null;
+      q.selMidCid = null;
       q.selRightCid = null;
 
       const cL = q.leftCards.find(c => c.cid === lCid && !c.removed);
+      const cM = isTri ? q.midCards.find(c => c.cid === mCid && !c.removed) : null;
       const cR = q.rightCards.find(c => c.cid === rCid && !c.removed);
-      if (!cL || !cR) return;
+      if (!cL || !cR || (isTri && !cM)) return;
 
-      const isMatch = (!cL.isOrphan && !cR.isOrphan) && ((cL.pairId === cR.pairId) || (cL.norm && cR.norm && cL.norm === cR.norm));
+      const isMatch = isTri
+        ? (!cL.isOrphan && !cM.isOrphan && !cR.isOrphan && cL.pairId === cM.pairId && cL.pairId === cR.pairId)
+        : ((!cL.isOrphan && !cR.isOrphan) && ((cL.pairId === cR.pairId) || (cL.norm && cR.norm && cL.norm === cR.norm)));
+
       const lBtn = document.querySelector(`#quizStage .nv-quiz-match-card[data-cid="${lCid}"]`);
+      const mBtn = isTri ? document.querySelector(`#quizStage .nv-quiz-match-card[data-cid="${mCid}"]`) : null;
       const rBtn = document.querySelector(`#quizStage .nv-quiz-match-card[data-cid="${rCid}"]`);
+      const btns = [lBtn, mBtn, rBtn].filter(Boolean);
+
       const pairL = !cL.isOrphan ? q.pairs.find(p => p.id === cL.pairId) : null;
+      const pairM = (isTri && !cM.isOrphan) ? q.pairs.find(p => p.id === cM.pairId) : null;
       const pairR = !cR.isOrphan ? q.pairs.find(p => p.id === cR.pairId) : null;
 
       if (isMatch) {
         cL.removed = true;
+        if (cM) cM.removed = true;
         cR.removed = true;
         if (pairL) {
           pairL.matched = true;
           recordQuizResult(`${q.excludeBucket}:${pairL.itemKey}`, !pairL.hadMistake);
         }
-        if (lBtn) { lBtn.classList.remove("is-selected"); lBtn.classList.add("is-flash-right"); lBtn.disabled = true; }
-        if (rBtn) { rBtn.classList.remove("is-selected"); rBtn.classList.add("is-flash-right"); rBtn.disabled = true; }
+        btns.forEach(b => { b.classList.remove("is-selected"); b.classList.add("is-flash-right"); b.disabled = true; });
 
-        const remValid = q.leftCards.filter(c => !c.isOrphan && !c.removed).length;
         const matchedCount = q.pairs.filter(p => p.matched).length;
+        const remDisplayed = q.leftCards.filter(c => !c.removed).length;
         const lbl = document.getElementById("quizMatchRemainLbl");
-        if (lbl) {
-          lbl.textContent = `맞힌 쌍 ${matchedCount}`;
-        }
+        if (lbl) lbl.textContent = `맞힌 쌍 ${matchedCount}`;
 
         setTimeout(() => {
           if (quizState.currentQ !== q) return;
-          if (remValid === 0) {
+          if (remDisplayed === 0) {
+            // All cards on board cleared (0 orphans left) -> safe to show result
             renderCurrentQuizCard();
           } else {
-            lBtn?.remove();
-            rBtn?.remove();
+            btns.forEach(b => b.remove());
           }
         }, 160);
       } else {
         if (pairL) pairL.hadMistake = true;
+        if (pairM) pairM.hadMistake = true;
         if (pairR) pairR.hadMistake = true;
-        if (lBtn) { lBtn.classList.remove("is-selected"); lBtn.classList.add("is-flash-wrong"); }
-        if (rBtn) { rBtn.classList.remove("is-selected"); rBtn.classList.add("is-flash-wrong"); }
+        btns.forEach(b => { b.classList.remove("is-selected"); b.classList.add("is-flash-wrong"); });
         setTimeout(() => {
-          lBtn?.classList.remove("is-flash-wrong");
-          rBtn?.classList.remove("is-flash-wrong");
+          btns.forEach(b => b.classList.remove("is-flash-wrong"));
         }, 280);
       }
     }
@@ -14313,11 +14659,35 @@
       closeSheetById("quizPackSheet");
     }
 
+    function getOfflinePackTargetChars() {
+      const revSet = new Set(appState.reviewedChars || []);
+      (appState.queue || []).forEach(it => {
+        if (it && Array.isArray(it.chars)) it.chars.forEach(c => revSet.add(c));
+      });
+      const matchedRoots = new Set();
+      for (const g of appState.groups) {
+        if (!g || !Array.isArray(g.rows)) continue;
+        if (g.rows.some(r => Array.isArray(r.chars) && r.chars.some(c => revSet.has(c)))) {
+          matchedRoots.add(g.root);
+        }
+      }
+      const out = [];
+      const seen = new Set();
+      for (const g of appState.groups) {
+        if (!g || !matchedRoots.has(g.root)) continue;
+        for (const r of g.rows) {
+          if (r.isPass || !r.isAnalyzed || !r.simp || COMMON_HANZI.has(r.simp) || seen.has(r.simp)) continue;
+          seen.add(r.simp);
+          out.push(r.simp);
+        }
+      }
+      return out;
+    }
+
     function renderQuizPackSheet(statusMsg, progressPct) {
       const body = document.getElementById("quizPackBody");
       if (!body) return;
-      const pool = getReviewedSeriesPool();
-      const totalChars = pool.rows.filter(r => !COMMON_HANZI.has(r.simp)).map(r => r.simp);
+      const totalChars = getOfflinePackTargetChars();
       const aiDone = totalChars.filter(c => isQuizPackV2Ready(c)).length;
       const strokeDone = totalChars.filter(c => _strokeCacheMem.has(c)).length;
       const aiMissing = Math.max(0, totalChars.length - aiDone);
@@ -14366,8 +14736,7 @@
         showBanner("오프라인 상태에서는 팩을 받을 수 없습니다.");
         return;
       }
-      const pool = getReviewedSeriesPool();
-      const allChars = pool.rows.filter(r => !COMMON_HANZI.has(r.simp)).map(r => r.simp);
+      const allChars = getOfflinePackTargetChars();
       let aiMissing = forceRebuildAi ? allChars.slice() : allChars.filter(c => !isQuizPackV2Ready(c));
       let strokeMissing = allChars.filter(c => !_strokeCacheMem.has(c));
       if (limitCount > 0) {
@@ -14533,7 +14902,7 @@
         else syncQuizStateToServer(false);
       });
       window.addEventListener("pageshow", onAppResumeSync);
-      window.addEventListener("online", () => { onAppResumeSync(); syncQuizStateToServer(true); });
+      window.addEventListener("online", () => { onAppResumeSync(); syncQuizStateToServer(true); flushOfflineReviewQueue(); });
       restoreBgOutbox();
       restoreReviewOrderState();
       syncBusyIndicator();
