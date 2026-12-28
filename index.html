@@ -4076,6 +4076,69 @@
       width: 0%;
       transition: width 200ms ease;
     }
+    .nv-quiz-overflow-slider {
+      padding: 8px var(--nv-sp-4) 10px;
+      border-bottom: 0.5px solid var(--nv-separator);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nv-quiz-overflow-slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--nv-label-primary);
+    }
+    .nv-quiz-opts.is-gloss-list {
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+    .nv-quiz-opt.is-gloss-opt {
+      align-items: flex-start;
+      text-align: left;
+      padding: 11px 13px;
+      min-height: 48px;
+    }
+    .nv-quiz-opt-gloss-txt {
+      font-family: var(--nv-font-ko);
+      font-size: calc(var(--nv-gloss-size) * 0.94);
+      font-weight: var(--nv-gloss-weight);
+      line-height: 1.48;
+      color: var(--nv-label-primary);
+      word-break: keep-all;
+    }
+    .nv-quiz-prompt-char-lg {
+      font-family: var(--nv-font-simp);
+      font-size: calc(var(--nv-hanzi-size) * 1.45);
+      font-weight: var(--nv-hanzi-weight);
+      line-height: 1.2;
+      text-align: center;
+      padding: 6px 0;
+    }
+    .nv-quiz-orphan-sec {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 0.5px dashed var(--nv-separator);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nv-quiz-orphan-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--nv-label-tertiary);
+    }
+    .nv-quiz-match-done-item.is-orphan {
+      border-color: var(--nv-separator);
+      background: var(--nv-bg-grouped-secondary);
+    }
+    .nv-ex-swipe-flash {
+      background: var(--nv-accent-tint) !important;
+      border-radius: 6px;
+      transition: background-color 180ms var(--nv-ease-std);
+    }
+
 
   </style>
 
@@ -4133,6 +4196,13 @@
         <span>★ 등록 한자만 출제</span>
         <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
       </button>
+      <div class="nv-quiz-overflow-slider" onclick="event.stopPropagation()">
+        <div class="nv-quiz-overflow-slider-head">
+          <span>불완전 짝짓기 (미아)</span>
+          <span id="menuQuizOrphanVal" class="nv-num" style="color:var(--nv-accent);font-weight:700;">최대 30%</span>
+        </div>
+        <input id="menuQuizOrphanRange" type="range" min="0" max="50" step="10" value="30" oninput="onQuizOrphanInput(this.value)" onchange="onQuizOrphanCommit(this.value)" />
+      </div>
       <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); openQuizExcludedSheet()">
         <span>제외된 항목 관리</span>
         <span id="menuQuizExcludedCnt" class="nv-popover-meta nv-num">0</span>
@@ -4422,6 +4492,7 @@
                 <button type="button" class="nv-quiz-type-chip is-active" data-qtype="match" onclick="toggleQuizType('match')">짝짓기</button>
                 <button type="button" class="nv-quiz-type-chip is-active" data-qtype="tone" onclick="toggleQuizType('tone')">성조 함정</button>
                 <button type="button" class="nv-quiz-type-chip" data-qtype="meaning" onclick="toggleQuizType('meaning')">한자 뜻</button>
+                <button type="button" class="nv-quiz-type-chip" data-qtype="char_to_meaning" onclick="toggleQuizType('char_to_meaning')">한자→뜻</button>
               </div>
               <button type="button" id="quizStrokeBtn" class="nv-quiz-stroke-pin" onclick="toggleStrokeAuto()">획순</button>
             </div>
@@ -5250,6 +5321,7 @@
       writerObserver: null,
       reviewedChars: new Set(),
       reviewedExamples: [],
+      reviewedAtByChar: {},
       staleTabs: { review: true, quiz: true, input: true, all: true },
       searchDebounce: null,
       prefs: readPrefs()
@@ -6736,6 +6808,9 @@
       if (Array.isArray(data.reviewedExamples)) {
         appState.reviewedExamples = data.reviewedExamples;
       }
+      if (data.reviewedAtByChar && typeof data.reviewedAtByChar === "object") {
+        appState.reviewedAtByChar = Object.assign({}, appState.reviewedAtByChar, data.reviewedAtByChar);
+      }
       if (data.quizState && typeof data.quizState === "object") {
         mergeServerQuizState(data.quizState);
       }
@@ -7219,11 +7294,13 @@
         const addedReviewedChars = [];
         let addedReviewedExample = false;
         if (item && Array.isArray(item.chars)) {
+          const nowRevTs = Date.now();
           item.chars.forEach(c => {
             if (!appState.reviewedChars.has(c)) {
               appState.reviewedChars.add(c);
               addedReviewedChars.push(c);
             }
+            appState.reviewedAtByChar[c] = nowRevTs;
           });
           if (!item.isNoExample && item.example && !appState.reviewedExamples.some(e => e.qRow === qRow)) {
             appState.reviewedExamples.push({ qRow, chars: item.chars, example: item.example, translation: item.translation || "" });
@@ -8032,6 +8109,7 @@
 
     function toggleCharExamplePreview(evt, rowId, el) {
       if (evt) evt.stopPropagation();
+      if (Date.now() < _suppressQuizWordClickUntil) return;
       const clickedRow = el ? el.closest(".nv-char-row") : null;
       const matchingRows = Array.from(document.querySelectorAll(`.nv-char-row[data-rowid="${rowId}"]`));
       if (clickedRow && !matchingRows.includes(clickedRow)) matchingRows.unshift(clickedRow);
@@ -8774,6 +8852,7 @@
     }
 
     function toggleRecentRow(qRow) {
+      if (Date.now() < _suppressQuizWordClickUntil) return;
       const disc = document.getElementById("recentDisc_" + qRow);
       const btn = document.getElementById("recentToggleBtn_" + qRow);
       if (!disc) return;
@@ -9427,8 +9506,10 @@
     }
 
     function toggleExampleBookmark(qRow) {
-      const it = appState.queue.find(x => x.qRow === qRow) || appState.recent.find(x => x.qRow === qRow);
-      if (!it || it.isNoExample) return;
+      const it = appState.queue.find(x => x.qRow === qRow)
+        || appState.recent.find(x => x.qRow === qRow)
+        || (appState.reviewedExamples || []).find(x => x.qRow === qRow);
+      if (!it || it.isNoExample || !it.example) return;
       toggleBookmarkEntry({
         id: "ex_" + qRow,
         type: "example",
@@ -11943,6 +12024,7 @@
         recentItems: data.recentItems || [],
         reviewedChars: data.reviewedChars || [],
         reviewedExamples: data.reviewedExamples || [],
+        reviewedAtByChar: data.reviewedAtByChar || {},
         bookmarks: data.bookmarks || [],
         quizState: data.quizState || null,
         savedAt: Date.now()
@@ -11960,6 +12042,7 @@
         recentItems: appState.recent || [],
         reviewedChars: Array.from(appState.reviewedChars || []),
         reviewedExamples: appState.reviewedExamples || [],
+        reviewedAtByChar: appState.reviewedAtByChar || {},
         bookmarks: appState.bookmarks || [],
         quizState: { excluded: quizState.excluded, stats: quizState.stats, updatedAt: quizState.updatedAt }
       });
@@ -12022,7 +12105,8 @@
       word: { label: "단어 빈칸" },
       match: { label: "짝짓기" },
       tone: { label: "성조 함정" },
-      meaning: { label: "한자 뜻" }
+      meaning: { label: "한자 뜻" },
+      char_to_meaning: { label: "한자→뜻" }
     };
 
     const QUIZ_EXCLUDE_BUCKETS = {
@@ -12031,21 +12115,26 @@
       match_wd: "짝짓기(단어↔뜻)",
       match_py: "짝짓기(한자↔병음)",
       tone: "성조 함정",
-      meaning: "한자 뜻"
+      meaning: "한자 뜻",
+      char_to_meaning: "한자→뜻"
     };
 
     const quizState = {
       activeTypes: ["sentence", "word", "match", "tone"],
       matchSubMode: "match_wd", // "match_wd" | "match_py"
+      matchFlipped: false,
+      matchOrphanPct: 30,       // 0 ~ 50 (%)
       choiceCount: 4,           // 2 ~ 30
       freqMin: 1,               // 1 ~ 10
       freqMax: 10,              // 1 ~ 10
       starOnly: false,
-      excluded: { sentence: [], word: [], match_wd: [], match_py: [], tone: [], meaning: [] },
+      excluded: { sentence: [], word: [], match_wd: [], match_py: [], tone: [], meaning: [], char_to_meaning: [] },
       stats: {},                // key -> { right, wrong, lastAt }
       updatedAt: 0,
       currentQ: null,
       recentKeys: [],
+      typeDeck: [],
+      lastType: "",
       dirtySync: false,
       syncTimer: null
     };
@@ -12067,6 +12156,8 @@
             if (valid.length) quizState.activeTypes = valid;
           }
           if (ui.matchSubMode === "match_wd" || ui.matchSubMode === "match_py") quizState.matchSubMode = ui.matchSubMode;
+          quizState.matchFlipped = Boolean(ui.matchFlipped);
+          if (ui.matchOrphanPct !== undefined) quizState.matchOrphanPct = Math.max(0, Math.min(50, Math.round((Number(ui.matchOrphanPct) || 0) / 10) * 10));
           if (ui.choiceCount) quizState.choiceCount = Math.max(2, Math.min(30, Number(ui.choiceCount) || 4));
           if (ui.freqMin) quizState.freqMin = Math.max(1, Math.min(10, Number(ui.freqMin) || 1));
           if (ui.freqMax) quizState.freqMax = Math.max(quizState.freqMin, Math.min(10, Number(ui.freqMax) || 10));
@@ -12094,6 +12185,8 @@
         localStorage.setItem(QUIZ_UI_LS_KEY, JSON.stringify({
           activeTypes: quizState.activeTypes,
           matchSubMode: quizState.matchSubMode,
+          matchFlipped: quizState.matchFlipped,
+          matchOrphanPct: quizState.matchOrphanPct,
           choiceCount: quizState.choiceCount,
           freqMin: quizState.freqMin,
           freqMax: quizState.freqMax,
@@ -12238,6 +12331,10 @@
       }
 
       document.getElementById("menuQuizStarOnly")?.classList.toggle("is-checked", quizState.starOnly);
+      const orpInp = document.getElementById("menuQuizOrphanRange");
+      const orpVal = document.getElementById("menuQuizOrphanVal");
+      if (orpInp) orpInp.value = String(quizState.matchOrphanPct);
+      if (orpVal) orpVal.textContent = quizState.matchOrphanPct > 0 ? `최대 ${quizState.matchOrphanPct}%` : "0%";
       document.getElementById("quizStrokeBtn")?.classList.toggle("is-on", appState.strokeAuto);
       updateQuizExcludedBadge();
     }
@@ -12251,6 +12348,7 @@
       } else {
         quizState.activeTypes.push(typeKey);
       }
+      quizState.typeDeck = [];
       persistQuizUiPrefs();
       syncQuizControlsUi();
       if (quizState.currentQ && !quizState.currentQ.graded && !quizState.activeTypes.includes(quizState.currentQ.baseType)) {
@@ -12317,6 +12415,31 @@
       quizState.matchSubMode = quizState.matchSubMode === "match_wd" ? "match_py" : "match_wd";
       persistQuizUiPrefs();
       syncQuizControlsUi();
+      if (quizState.currentQ && !quizState.currentQ.graded && quizState.currentQ.baseType === "match") {
+        dealNextQuizQuestion(true);
+      }
+    }
+
+    function toggleQuizMatchFlip() {
+      quizState.matchFlipped = !quizState.matchFlipped;
+      persistQuizUiPrefs();
+      const q = quizState.currentQ;
+      if (q && q.baseType === "match" && !q.graded) {
+        q.selLeftCid = null;
+        q.selRightCid = null;
+        renderCurrentQuizCard();
+      }
+    }
+
+    function onQuizOrphanInput(val) {
+      quizState.matchOrphanPct = Math.max(0, Math.min(50, Math.round((Number(val) || 0) / 10) * 10));
+      const el = document.getElementById("menuQuizOrphanVal");
+      if (el) el.textContent = quizState.matchOrphanPct > 0 ? `최대 ${quizState.matchOrphanPct}%` : "0%";
+    }
+
+    function onQuizOrphanCommit(val) {
+      onQuizOrphanInput(val);
+      persistQuizUiPrefs();
       if (quizState.currentQ && !quizState.currentQ.graded && quizState.currentQ.baseType === "match") {
         dealNextQuizQuestion(true);
       }
@@ -12505,14 +12628,29 @@
       return candidates[candidates.length - 1];
     }
 
-    function getStatWeight(statKey) {
+    function getRecencyBucketWeight(simpChar, isWrongPromoted) {
+      const revAt = Number(appState.reviewedAtByChar && appState.reviewedAtByChar[simpChar]) || 0;
+      if (!revAt) return isWrongPromoted ? 3.0 : 1.5;
+      const ageHrs = Math.max(0, (Date.now() - revAt) / 3600000);
+      if (ageHrs <= 24) return 3.5;        // 0~24h (35%)
+      if (ageHrs <= 72) return 3.0;        // 1~3d  (30%)
+      if (ageHrs <= 336) return 2.0;       // 4~14d (20%)
+      return isWrongPromoted ? 3.0 : 1.5;  // 15d+  (15%, promoted to 1~3d if wrong)
+    }
+
+    function getStatWeight(statKey, simpChar) {
       const st = quizState.stats[statKey];
-      let w = 1.0;
+      const isWrong = Boolean(st && st.wrong > st.right);
+      let w = simpChar ? getRecencyBucketWeight(simpChar, isWrong) : 1.5;
       if (st) {
-        if (st.wrong > st.right) w += 1.6 + Math.min(2, (st.wrong - st.right) * 0.5);
-        else if (st.right >= 3 && st.wrong === 0) w *= 0.55;
+        if (st.wrong > st.right) w *= (1.4 + Math.min(1.5, (st.wrong - st.right) * 0.35));
+        else if (st.right >= 3 && st.wrong === 0) w *= 0.6;
+        // 30-min cooldown if recently answered right
+        if (st.lastAt && (Date.now() - st.lastAt) < 30 * 60 * 1000 && st.right >= st.wrong) {
+          w *= 0.1;
+        }
       }
-      if (quizState.recentKeys.includes(statKey)) w *= 0.15;
+      if (quizState.recentKeys.includes(statKey)) w *= 0.1;
       return w;
     }
 
@@ -12695,7 +12833,7 @@
           if (ex && ex.example && ex.example.includes(r.simp)) {
             const z = ex.example.trim();
             if (z.length >= 4 && !sentMap.has(z)) {
-              sentMap.set(z, { zh: z, ko: ex.translation || "", fromUser: true });
+              sentMap.set(z, { zh: z, ko: ex.translation || "", qRow: ex.qRow || 0, fromUser: true });
             }
           }
         }
@@ -12716,7 +12854,7 @@
       }
       if (!cands.length) return null;
 
-      const picked = weightedPick(cands, c => getStatWeight(`sentence:${c.itemKey}`));
+      const picked = weightedPick(cands, c => getStatWeight(`sentence:${c.itemKey}`, c.row.simp));
       const sentObj = picked.sentList[Math.floor(Math.random() * picked.sentList.length)];
       const distractors = buildDistractorRows(picked.row, N - 1, allPoolRows);
       const options = shuffleArr([picked.row].concat(distractors)).map(row => ({
@@ -12739,6 +12877,8 @@
         targetRow: picked.row,
         sentenceZh: sentObj.zh,
         sentenceKo: sentObj.ko,
+        sentenceQRow: sentObj.qRow || 0,
+        transExpanded: Boolean(picked.row.isStar),
         options,
         graded: false,
         pickedKey: null,
@@ -12759,7 +12899,7 @@
       }
       if (!cands.length) return null;
 
-      const picked = weightedPick(cands, c => getStatWeight(`word:${c.itemKey}`) * (c.polyseme ? 1.8 : 1.0));
+      const picked = weightedPick(cands, c => getStatWeight(`word:${c.itemKey}`, c.row.simp) * (c.polyseme ? 1.8 : 1.0));
       const distractors = buildDistractorRows(picked.row, N - 1, allPoolRows);
       const options = shuffleArr([picked.row].concat(distractors)).map(row => ({
         key: row.simp,
@@ -12793,27 +12933,74 @@
 
     function generateMatchQuestion(targets, allPoolRows, N) {
       const sub = quizState.matchSubMode;
+      const orphanPct = Number(quizState.matchOrphanPct) || 0;
+      const calcSplit = total => {
+        if (orphanPct <= 0 || total < 4) return { validCount: total, orphanCount: 0 };
+        const maxOrp = Math.min(Math.floor(total / 2), Math.max(1, Math.round((total * orphanPct) / 100)));
+        const orp = Math.floor(Math.random() * (maxOrp + 1)); // 0 ~ maxOrp random per round
+        return { validCount: Math.max(2, total - orp), orphanCount: orp };
+      };
+
       if (sub === "match_py") {
         const avail = targets.filter(r => extractFirstPinyinReading(r.pinyin) && !isExcludedItem("match_py", r.simp));
         if (avail.length < 2) return null;
-        const anchor = weightedPick(avail, r => getStatWeight(`match_py:${r.simp}`));
-        const pairRows = [anchor];
-        const used = new Set([anchor.simp]);
-        const sameFirst = shuffleArr(avail.filter(r => r.root === anchor.root && !used.has(r.simp)));
-        const others = shuffleArr(avail.filter(r => r.root !== anchor.root && !used.has(r.simp)));
-        for (const r of sameFirst.concat(others)) {
-          if (pairRows.length >= N) break;
-          used.add(r.simp);
-          pairRows.push(r);
+        const anchor = weightedPick(avail, r => getStatWeight(`match_py:${r.simp}`, r.simp));
+        const sameFirst = shuffleArr(avail.filter(r => r.root === anchor.root && r.simp !== anchor.simp));
+        const others = shuffleArr(avail.filter(r => r.root !== anchor.root && r.simp !== anchor.simp));
+        const orderedPool = [anchor].concat(sameFirst, others);
+
+        const actualN = Math.min(N, orderedPool.length);
+        let { validCount, orphanCount } = calcSplit(actualN);
+        // Need validCount + 2*orphanCount distinct rows for left-only + right-only orphans
+        while (orphanCount > 0 && validCount + orphanCount * 2 > orderedPool.length) {
+          orphanCount--;
+          validCount = Math.min(actualN, orderedPool.length - orphanCount * 2);
         }
-        const pairs = pairRows.map((r, idx) => {
+
+        const usedSimp = new Set();
+        const validRows = [];
+        for (const r of orderedPool) {
+          if (validRows.length >= validCount) break;
+          if (usedSimp.has(r.simp)) continue;
+          usedSimp.add(r.simp);
+          validRows.push(r);
+        }
+
+        const validNorms = new Set(validRows.map(r => extractFirstPinyinReading(r.pinyin).toLowerCase()));
+        const orphanLeftRows = [];
+        const orphanRightRows = [];
+        const leftOrpNorms = new Set();
+        if (orphanCount > 0) {
+          for (const r of orderedPool) {
+            if (orphanLeftRows.length >= orphanCount) break;
+            if (usedSimp.has(r.simp)) continue;
+            const norm = extractFirstPinyinReading(r.pinyin).toLowerCase();
+            if (validNorms.has(norm)) continue;
+            usedSimp.add(r.simp);
+            leftOrpNorms.add(norm);
+            orphanLeftRows.push(r);
+          }
+          for (const r of orderedPool) {
+            if (orphanRightRows.length >= orphanLeftRows.length) break;
+            if (usedSimp.has(r.simp)) continue;
+            const norm = extractFirstPinyinReading(r.pinyin).toLowerCase();
+            if (validNorms.has(norm) || leftOrpNorms.has(norm)) continue;
+            usedSimp.add(r.simp);
+            orphanRightRows.push(r);
+          }
+          if (orphanRightRows.length < orphanLeftRows.length) {
+            orphanLeftRows.length = orphanRightRows.length;
+          }
+        }
+
+        const pairs = validRows.map((r, idx) => {
           const firstPy = extractFirstPinyinReading(r.pinyin);
           return {
             id: "p_" + idx,
             itemKey: r.simp,
             leftText: r.simp,
-            rightText: firstPy,          // Play phase: strictly 1st reading only
-            fullPinyin: r.pinyin || firstPy, // Result phase: show ALL readings
+            rightText: firstPy,
+            fullPinyin: r.pinyin || firstPy,
             matchNorm: firstPy.toLowerCase(),
             row: r,
             matched: false,
@@ -12821,14 +13008,31 @@
             expanded: false
           };
         });
-        const leftCards = shuffleArr(pairs.map(p => ({ cid: "L_" + p.id, pairId: p.id, text: p.leftText, norm: p.matchNorm, removed: false })));
-        const rightCards = shuffleArr(pairs.map(p => ({ cid: "R_" + p.id, pairId: p.id, text: p.rightText, norm: p.matchNorm, removed: false })));
+
+        const orphanPairs = orphanLeftRows.map((r, idx) => {
+          const firstPy = extractFirstPinyinReading(r.pinyin);
+          return { id: "ol_" + idx, side: "L", itemKey: r.simp, leftText: r.simp, rightText: firstPy, fullPinyin: r.pinyin || firstPy, row: r, expanded: false };
+        }).concat(orphanRightRows.map((r, idx) => {
+          const firstPy = extractFirstPinyinReading(r.pinyin);
+          return { id: "or_" + idx, side: "R", itemKey: r.simp, leftText: r.simp, rightText: firstPy, fullPinyin: r.pinyin || firstPy, row: r, expanded: false };
+        }));
+
+        const leftCards = shuffleArr(
+          pairs.map(p => ({ cid: "L_" + p.id, pairId: p.id, text: p.leftText, norm: p.matchNorm, isOrphan: false, removed: false }))
+          .concat(orphanLeftRows.map((r, idx) => ({ cid: "OL_" + idx, pairId: "ol_" + idx, text: r.simp, norm: "__ol_" + idx, isOrphan: true, removed: false })))
+        );
+        const rightCards = shuffleArr(
+          pairs.map(p => ({ cid: "R_" + p.id, pairId: p.id, text: p.rightText, norm: p.matchNorm, isOrphan: false, removed: false }))
+          .concat(orphanRightRows.map((r, idx) => ({ cid: "OR_" + idx, pairId: "or_" + idx, text: extractFirstPinyinReading(r.pinyin), norm: "__or_" + idx, isOrphan: true, removed: false })))
+        );
+
         return {
           baseType: "match",
           subMode: "match_py",
           excludeBucket: "match_py",
           statKey: `match_py:${anchor.simp}`,
           pairs,
+          orphanPairs,
           leftCards,
           rightCards,
           selLeftCid: null,
@@ -12836,7 +13040,6 @@
           graded: false
         };
       } else {
-        // match_wd: max 1 example word per character first (prevents 佣金 & 拿佣金 spoiling each other)
         const primaryPerChar = [];
         const secondaryPerChar = [];
         const seenWord = new Set();
@@ -12855,19 +13058,58 @@
             for (let i = 1; i < shuffled.length; i++) secondaryPerChar.push(shuffled[i]);
           }
         }
-        if (primaryPerChar.length + secondaryPerChar.length < 2) return null;
-        const anchor = weightedPick(primaryPerChar.length ? primaryPerChar : secondaryPerChar, x => getStatWeight(`match_wd:${x.itemKey}`));
-        const picked = [anchor];
-        const usedWords = new Set([anchor.word]);
-        const samePrimary = shuffleArr(primaryPerChar.filter(x => x.row.root === anchor.row.root && !usedWords.has(x.word)));
-        const otherPrimary = shuffleArr(primaryPerChar.filter(x => x.row.root !== anchor.row.root && !usedWords.has(x.word)));
-        const fallbackExtra = shuffleArr(secondaryPerChar.filter(x => !usedWords.has(x.word)));
-        for (const x of samePrimary.concat(otherPrimary, fallbackExtra)) {
-          if (picked.length >= N) break;
-          usedWords.add(x.word);
-          picked.push(x);
+        const totalAvail = primaryPerChar.length + secondaryPerChar.length;
+        if (totalAvail < 2) return null;
+        const anchor = weightedPick(primaryPerChar.length ? primaryPerChar : secondaryPerChar, x => getStatWeight(`match_wd:${x.itemKey}`, x.row.simp));
+        const samePrimary = shuffleArr(primaryPerChar.filter(x => x.row.root === anchor.row.root && x.word !== anchor.word));
+        const otherPrimary = shuffleArr(primaryPerChar.filter(x => x.row.root !== anchor.row.root && x.word !== anchor.word));
+        const fallbackExtra = shuffleArr(secondaryPerChar.filter(x => x.word !== anchor.word));
+        const orderedPool = [anchor].concat(samePrimary, otherPrimary, fallbackExtra);
+
+        const actualN = Math.min(N, orderedPool.length);
+        let { validCount, orphanCount } = calcSplit(actualN);
+        while (orphanCount > 0 && validCount + orphanCount * 2 > orderedPool.length) {
+          orphanCount--;
+          validCount = Math.min(actualN, orderedPool.length - orphanCount * 2);
         }
-        const pairs = picked.map((x, idx) => ({
+
+        const usedWords = new Set();
+        const validItems = [];
+        for (const x of orderedPool) {
+          if (validItems.length >= validCount) break;
+          if (usedWords.has(x.word)) continue;
+          usedWords.add(x.word);
+          validItems.push(x);
+        }
+
+        const validNorms = new Set(validItems.map(x => x.gloss.toLowerCase()));
+        const orphanLeftItems = [];
+        const orphanRightItems = [];
+        const leftOrpNorms = new Set();
+        if (orphanCount > 0) {
+          for (const x of orderedPool) {
+            if (orphanLeftItems.length >= orphanCount) break;
+            if (usedWords.has(x.word)) continue;
+            const norm = x.gloss.toLowerCase();
+            if (validNorms.has(norm)) continue;
+            usedWords.add(x.word);
+            leftOrpNorms.add(norm);
+            orphanLeftItems.push(x);
+          }
+          for (const x of orderedPool) {
+            if (orphanRightItems.length >= orphanLeftItems.length) break;
+            if (usedWords.has(x.word)) continue;
+            const norm = x.gloss.toLowerCase();
+            if (validNorms.has(norm) || leftOrpNorms.has(norm)) continue;
+            usedWords.add(x.word);
+            orphanRightItems.push(x);
+          }
+          if (orphanRightItems.length < orphanLeftItems.length) {
+            orphanLeftItems.length = orphanRightItems.length;
+          }
+        }
+
+        const pairs = validItems.map((x, idx) => ({
           id: "p_" + idx,
           itemKey: x.itemKey,
           leftText: x.gloss,
@@ -12879,14 +13121,29 @@
           hadMistake: false,
           expanded: false
         }));
-        const leftCards = shuffleArr(pairs.map(p => ({ cid: "L_" + p.id, pairId: p.id, text: p.leftText, norm: p.matchNorm, removed: false })));
-        const rightCards = shuffleArr(pairs.map(p => ({ cid: "R_" + p.id, pairId: p.id, text: p.rightText, norm: p.matchNorm, removed: false })));
+
+        const orphanPairs = orphanLeftItems.map((x, idx) => ({
+          id: "ol_" + idx, side: "L", itemKey: x.itemKey, leftText: x.gloss, rightText: x.word, pinyin: x.pinyin, row: x.row, expanded: false
+        })).concat(orphanRightItems.map((x, idx) => ({
+          id: "or_" + idx, side: "R", itemKey: x.itemKey, leftText: x.gloss, rightText: x.word, pinyin: x.pinyin, row: x.row, expanded: false
+        })));
+
+        const leftCards = shuffleArr(
+          pairs.map(p => ({ cid: "L_" + p.id, pairId: p.id, text: p.leftText, norm: p.matchNorm, isOrphan: false, removed: false }))
+          .concat(orphanLeftItems.map((x, idx) => ({ cid: "OL_" + idx, pairId: "ol_" + idx, text: x.gloss, norm: "__ol_" + idx, isOrphan: true, removed: false })))
+        );
+        const rightCards = shuffleArr(
+          pairs.map(p => ({ cid: "R_" + p.id, pairId: p.id, text: p.rightText, norm: p.matchNorm, isOrphan: false, removed: false }))
+          .concat(orphanRightItems.map((x, idx) => ({ cid: "OR_" + idx, pairId: "or_" + idx, text: x.word, norm: "__or_" + idx, isOrphan: true, removed: false })))
+        );
+
         return {
           baseType: "match",
           subMode: "match_wd",
           excludeBucket: "match_wd",
           statKey: `match_wd:${anchor.itemKey}`,
           pairs,
+          orphanPairs,
           leftCards,
           rightCards,
           selLeftCid: null,
@@ -12895,7 +13152,6 @@
         };
       }
     }
-
     const TONE_SANDHI_LOCK = new Set(["一", "不"]);
 
     function generateToneQuestion(targets) {
@@ -12931,7 +13187,7 @@
       }
       if (!cands.length) return null;
 
-      const picked = weightedPick(cands, c => getStatWeight(`tone:${c.itemKey}`));
+      const picked = weightedPick(cands, c => getStatWeight(`tone:${c.itemKey}`, c.row.simp));
       return {
         baseType: "tone",
         excludeBucket: "tone",
@@ -12951,7 +13207,7 @@
       const cands = targets.filter(r => !isExcludedItem("meaning", r.simp) && hasQuizMeaningV2(r.simp));
       if (!cands.length) return { baseType: "meaning_empty" };
 
-      const pickedRow = weightedPick(cands, r => getStatWeight(`meaning:${r.simp}`));
+      const pickedRow = weightedPick(cands, r => getStatWeight(`meaning:${r.simp}`, r.simp));
       const distractors = buildDistractorRows(pickedRow, N - 1, allPoolRows);
       const pk = _quizPackMem.get(pickedRow.simp);
       const idx = Math.floor(Math.random() * pk.meanings.length);
@@ -12985,6 +13241,97 @@
         statKey: `meaning:${pickedRow.simp}`,
         targetRow: pickedRow,
         promptGloss,
+        options,
+        graded: false,
+        pickedKey: null,
+        inspectedKeys: new Set()
+      };
+    }
+
+
+
+    function getRowPrimaryRadical(row) {
+      if (!row || !row.meaning) return "";
+      const m = String(row.meaning).match(/\[([^\]]+)\]/);
+      return m ? m[1].trim() : "";
+    }
+
+    function generateCharToMeaningQuestion(targets, allPoolRows, N) {
+      const cands = targets.filter(r => !isExcludedItem("char_to_meaning", r.simp) && hasQuizMeaningV2(r.simp));
+      if (!cands.length) return { baseType: "meaning_empty" };
+
+      const pickedRow = weightedPick(cands, r => getStatWeight(`char_to_meaning:${r.simp}`, r.simp));
+      const countNeeded = N - 1;
+      const halfSeries = Math.ceil(countNeeded / 2);
+      const used = new Set([pickedRow.simp]);
+      const distractors = [];
+
+      const pushFrom = (list, limit) => {
+        for (const r of shuffleArr(list)) {
+          if (distractors.length >= limit) break;
+          if (!r || !r.simp || used.has(r.simp) || !hasQuizMeaningV2(r.simp)) continue;
+          used.add(r.simp);
+          distractors.push(r);
+        }
+      };
+
+      // 1) ~50% from same phonetic series (all split chunks)
+      const sameChunks = appState.groupsByRoot[pickedRow.root] || (appState.groupMap[pickedRow.root] ? [appState.groupMap[pickedRow.root]] : []);
+      const sameAll = [];
+      for (const g of sameChunks) {
+        for (const r of (g.rows || [])) {
+          if (!r.isPass && r.simp && !used.has(r.simp)) sameAll.push(Object.assign({ root: g.root }, r));
+        }
+      }
+      pushFrom(sameAll, halfSeries);
+
+      // 2) ~50% from random characters in entire main sheet sharing the same [radical]
+      const targetRad = getRowPrimaryRadical(pickedRow);
+      if (targetRad && distractors.length < countNeeded) {
+        const sameRadRows = [];
+        for (const g of appState.groups) {
+          for (const r of (g.rows || [])) {
+            if (r.isPass || !r.simp || used.has(r.simp)) continue;
+            if (getRowPrimaryRadical(r) === targetRad) {
+              sameRadRows.push(Object.assign({ root: g.root }, r));
+            }
+          }
+        }
+        pushFrom(sameRadRows, countNeeded);
+      }
+
+      // 3) Fallback: remaining same phonetic series or any reviewed v2 pack rows
+      if (distractors.length < countNeeded) pushFrom(sameAll, countNeeded);
+      if (distractors.length < countNeeded) pushFrom(allPoolRows, countNeeded);
+      if (!distractors.length) return null;
+
+      const getOptGloss = row => {
+        const pk = _quizPackMem.get(row.simp);
+        if (pk && Array.isArray(pk.meanings) && pk.meanings.length) {
+          return pk.meanings.slice(0, 2).join(" / ");
+        }
+        return sanitizeMeaningNoRadical(row.meaning);
+      };
+
+      const options = shuffleArr([pickedRow].concat(distractors)).map(row => ({
+        key: row.simp,
+        label: getOptGloss(row),
+        display: row.display,
+        pinyin: row.pinyin || "-",
+        firstPinyin: extractFirstPinyinReading(row.pinyin) || "-",
+        gloss: getOptGloss(row),
+        words: row.words && row.words !== "-" ? row.words : "",
+        row,
+        isCorrect: row.simp === pickedRow.simp,
+        excludeKey: row.simp,
+        excludeLabel: row.simp
+      }));
+
+      return {
+        baseType: "char_to_meaning",
+        excludeBucket: "char_to_meaning",
+        statKey: `char_to_meaning:${pickedRow.simp}`,
+        targetRow: pickedRow,
         options,
         graded: false,
         pickedKey: null,
@@ -13144,8 +13491,21 @@
       }
 
       const N = quizState.choiceCount;
-      const tryTypes = shuffleArr(quizState.activeTypes);
+      // Shuffle Deck: exhaust every active type once per cycle, avoiding back-to-back repeats
+      const activeSet = new Set(quizState.activeTypes);
+      quizState.typeDeck = (quizState.typeDeck || []).filter(t => activeSet.has(t));
+      if (!quizState.typeDeck.length) {
+        const fresh = shuffleArr(quizState.activeTypes);
+        if (fresh.length >= 2 && fresh[0] === quizState.lastType) {
+          const swapIdx = 1 + Math.floor(Math.random() * (fresh.length - 1));
+          const tmp = fresh[0]; fresh[0] = fresh[swapIdx]; fresh[swapIdx] = tmp;
+        }
+        quizState.typeDeck = fresh;
+      }
+      const tryTypes = quizState.typeDeck.concat(quizState.activeTypes.filter(t => !quizState.typeDeck.includes(t)));
+
       let q = null;
+      let pickedType = "";
       let meaningNeedsPack = false;
       for (const t of tryTypes) {
         if (t === "sentence") q = generateSentenceQuestion(targets, pool.rows, N);
@@ -13156,13 +13516,22 @@
           const mRes = generateMeaningQuestion(targets, pool.rows, N);
           if (mRes && mRes.baseType === "meaning_empty") meaningNeedsPack = true;
           else q = mRes;
+        } else if (t === "char_to_meaning") {
+          const cRes = generateCharToMeaningQuestion(targets, pool.rows, N);
+          if (cRes && cRes.baseType === "meaning_empty") meaningNeedsPack = true;
+          else q = cRes;
         }
-        if (q) break;
+        if (q) { pickedType = t; break; }
+      }
+      if (pickedType) {
+        const dIdx = quizState.typeDeck.indexOf(pickedType);
+        if (dIdx !== -1) quizState.typeDeck.splice(dIdx, 1);
+        quizState.lastType = pickedType;
       }
 
       if (!q) {
         quizState.currentQ = null;
-        if (meaningNeedsPack && quizState.activeTypes.length === 1 && quizState.activeTypes[0] === "meaning") {
+        if (meaningNeedsPack && quizState.activeTypes.every(t => t === "meaning" || t === "char_to_meaning")) {
           if (stage) {
             stage.innerHTML = `
               <div class="nv-grouped-list">
@@ -13210,6 +13579,10 @@
       const alreadyEx = isExcludedItem(bucket, exKey);
       const tradM = String(opt.display || "").match(/\(([^)]+)\)/);
       const tradTxt = tradM ? `(${tradM[1]})` : "";
+      const hunumTxt = (opt.row.hunum && opt.row.hunum !== "-") ? opt.row.hunum : "";
+      const charBmOn = Boolean(appState.bookmarkById["ch_" + opt.row.rowNum]);
+      const wordBmOn = Boolean(appState.bookmarkById["wd_" + opt.row.rowNum]);
+      const hasWords = Boolean(opt.row.words && opt.row.words !== "-");
       return `
         <div class="nv-quiz-compare-row ${tone}">
           <div class="nv-quiz-compare-main">
@@ -13220,13 +13593,18 @@
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 ${tradTxt ? `<span class="nv-zh-trad">${esc(tradTxt)}</span>` : ""}
                 <span class="nv-pinyin" style="color:var(--nv-label-primary);font-size:13.5px;">${esc(opt.pinyin)}</span>
+                ${hunumTxt ? `<span style="font-size:12px;color:var(--nv-label-secondary);">${esc(hunumTxt)}</span>` : ""}
                 <span style="font-size:11.5px;color:var(--nv-label-tertiary);">성부 ${esc(opt.row.root)} · 빈도 ${esc(opt.row.usage || "-")}</span>
               </div>
               <div style="font-size:13px;color:var(--nv-label-primary);margin-top:3px;line-height:1.48;">${esc(opt.gloss)}</div>
-              ${buildQuizWordsLineHtml(opt.row)}
+              <div style="display:flex;align-items:center;gap:4px;">
+                <div style="flex:1;min-width:0;">${buildQuizWordsLineHtml(opt.row)}</div>
+                ${hasWords ? `<button type="button" class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:24px;height:24px;flex-shrink:0;" data-bmid="wd_${opt.row.rowNum}" onclick="toggleWordBookmark(event, ${opt.row.rowNum})" title="예시 단어 북마크">${wordBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>` : ""}
+              </div>
             </div>
-            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;">
               <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" data-bucket="${esc(bucket)}" data-exkey="${esc(exKey)}" data-exlbl="${esc(exLbl)}" title="이 유형에서 제외" onclick="excludeQuizItemFromBtn(event, this)">−</button>
+              <button type="button" class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:24px;height:24px;" data-bmid="ch_${opt.row.rowNum}" onclick="toggleCharacterBookmark(event, ${opt.row.rowNum})" title="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
               <button type="button" class="nv-icon-btn" style="width:24px;height:24px;font-size:14px;font-weight:700;" data-openroot="${esc(opt.row.root)}" data-focuschar="${esc(opt.row.simp)}" onclick="openSeriesSheetByRoot(event, this.getAttribute('data-openroot'), '', this.getAttribute('data-focuschar'))" title="해성계 열기">↗</button>
             </div>
           </div>
@@ -13251,18 +13629,31 @@
       }
 
       const isRight = q.graded && q.options.some(o => o.key === q.pickedKey && o.isCorrect);
-      const isDense = q.options.length >= 7 && q.options.length <= 12;
-      const isUltra = q.options.length >= 13;
-      const gridClass = isUltra ? "is-ultra" : (isDense ? "is-dense" : "");
+      const isGlossList = q.baseType === "char_to_meaning";
+      const isDense = !isGlossList && q.options.length >= 7 && q.options.length <= 12;
+      const isUltra = !isGlossList && q.options.length >= 13;
+      const gridClass = isGlossList ? "is-gloss-list" : (isUltra ? "is-ultra" : (isDense ? "is-dense" : ""));
 
       let promptHtml = "";
       if (q.baseType === "sentence") {
+        const showTransNow = Boolean(q.graded && q.sentenceKo && (q.targetRow.isStar || q.transExpanded));
+        const canTapTrans = Boolean(q.graded && q.sentenceKo && !q.targetRow.isStar);
+        const canTapAudio = Boolean(q.graded && !canTapTrans);
+        const exBmOn = Boolean(q.sentenceQRow && appState.bookmarkById["ex_" + q.sentenceQRow]);
+        const sentTapAttr = canTapTrans
+          ? `onclick="toggleQuizSentenceTrans(event)" style="cursor:pointer;"`
+          : (canTapAudio ? `onclick="if(Date.now()>=_suppressQuizWordClickUntil) toggleSpeech(event, this.getAttribute('data-speech'), this.parentElement.querySelector('.nv-audio-btn'))" style="cursor:pointer;"` : "");
         promptHtml = `
           <div class="nv-quiz-prompt-row">
-            <div class="nv-quiz-prompt-zh ${q.graded ? "nv-quiz-graded-sentence" : ""}" ${q.graded ? `data-speech="${esc(q.sentenceZh)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this.nextElementSibling)" style="cursor:pointer;"` : ""}>${renderBlankedHtml(q.sentenceZh, q.targetRow, q.graded, isRight)}</div>
-            ${q.graded ? `<button type="button" class="nv-audio-btn" data-speech="${esc(q.sentenceZh)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)" title="예문 듣기">${SVG_SPEAKER}</button>` : ""}
+            <div class="nv-quiz-prompt-zh ${q.graded ? "nv-quiz-graded-sentence" : ""}" data-speech="${esc(q.sentenceZh)}" ${sentTapAttr}>${renderBlankedHtml(q.sentenceZh, q.targetRow, q.graded, isRight)}</div>
+            ${q.graded ? `
+              <div style="display:inline-flex;align-items:center;gap:2px;flex-shrink:0;">
+                <button type="button" class="nv-audio-btn" data-speech="${esc(q.sentenceZh)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)" title="예문 듣기">${SVG_SPEAKER}</button>
+                ${q.sentenceQRow ? `<button type="button" class="nv-icon-btn ${exBmOn ? "is-bookmarked" : ""}" style="width:28px;height:28px;" data-bmid="ex_${q.sentenceQRow}" onclick="toggleExampleBookmark(${q.sentenceQRow})" title="예문 북마크">${exBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>` : ""}
+              </div>
+            ` : ""}
           </div>
-          ${q.graded && q.sentenceKo ? `<div class="nv-quiz-revealed-trans">${esc(q.sentenceKo)}</div>` : ""}
+          ${showTransNow ? `<div class="nv-quiz-revealed-trans">${esc(q.sentenceKo)}</div>` : (canTapTrans ? `<div onclick="toggleQuizSentenceTrans(event)" style="text-align:center;font-size:12px;color:var(--nv-label-tertiary);line-height:1;padding-top:4px;cursor:pointer;">▾</div>` : "")}
         `;
       } else if (q.baseType === "word") {
         promptHtml = `
@@ -13277,10 +13668,12 @@
         `;
       } else if (q.baseType === "meaning") {
         promptHtml = `<div class="nv-quiz-prompt-gloss">${esc(q.promptGloss)}</div>`;
+      } else if (q.baseType === "char_to_meaning") {
+        promptHtml = `<div class="nv-quiz-prompt-char-lg">${esc(q.targetRow.simp)}</div>`;
       }
 
       const optsHtml = q.options.map((opt, idx) => {
-        let cls = "nv-quiz-opt";
+        let cls = "nv-quiz-opt" + (isGlossList ? " is-gloss-opt" : "");
         if (q.graded) {
           if (opt.isCorrect) cls += " is-correct";
           else if (opt.key === q.pickedKey) cls += " is-wrong";
@@ -13291,7 +13684,8 @@
         const exLbl = opt.excludeLabel || opt.label;
         const alreadyEx = isExcludedItem(q.excludeBucket, exKey);
         const subHtml = q.graded ? `
-          <div class="nv-quiz-opt-compact-sub" onclick="event.stopPropagation()">
+          <div class="nv-quiz-opt-compact-sub" style="${isGlossList ? "justify-content:flex-start;" : ""}" onclick="event.stopPropagation()">
+            ${isGlossList ? `<strong class="nv-zh-simp" style="font-size:14px;color:var(--nv-label-primary);">${esc(opt.row.simp)}</strong>` : ""}
             <span class="nv-pinyin">${esc(opt.firstPinyin)}</span>
             ${!isUltra ? `<button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" style="width:20px;height:20px;font-size:13px;" data-bucket="${esc(q.excludeBucket)}" data-exkey="${esc(exKey)}" data-exlbl="${esc(exLbl)}" onclick="excludeQuizItemFromBtn(event, this)">−</button>` : ""}
           </div>
@@ -13299,7 +13693,7 @@
 
         return `
           <div class="${cls}" role="button" tabindex="0" onclick="handleQuizOptionTap(${idx})">
-            <div class="nv-quiz-opt-main">${esc(opt.label)}</div>
+            <div class="${isGlossList ? "nv-quiz-opt-gloss-txt" : "nv-quiz-opt-main"}">${esc(opt.label)}</div>
             ${subHtml}
           </div>
         `;
@@ -13342,6 +13736,15 @@
           if (ansBox) setTimeout(() => runStrokeOnBox(ansBox, true), 80);
         }
       }
+    }
+
+    function toggleQuizSentenceTrans(evt) {
+      if (evt) evt.stopPropagation();
+      if (Date.now() < _suppressQuizWordClickUntil) return;
+      const q = quizState.currentQ;
+      if (!q || q.baseType !== "sentence" || !q.graded) return;
+      q.transExpanded = !q.transExpanded;
+      renderCurrentQuizCard();
     }
 
     function handleQuizOptionTap(idx) {
@@ -13414,11 +13817,13 @@
                     <strong class="nv-zh-simp" style="font-size:17px;">${esc(q.word)}</strong>
                     ${tradTxt ? `<span class="nv-zh-trad">${esc(tradTxt)}</span>` : ""}
                     <span class="nv-pinyin" style="color:var(--nv-system-green);font-size:13.5px;">${esc(q.correctPinyin)}</span>
+                    ${(q.targetRow.hunum && q.targetRow.hunum !== "-") ? `<span style="font-size:12px;color:var(--nv-label-tertiary);">${esc(q.targetRow.hunum)}</span>` : ""}
                   </div>
                   <div style="font-size:13px;color:var(--nv-label-secondary);margin-top:3px;">${esc(q.wordGloss || "")}</div>
                 </div>
-                <div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;">
                   <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" data-bucket="tone" data-exkey="${esc(q.itemKey)}" data-exlbl="${esc(q.word)}" onclick="excludeQuizItemFromBtn(event, this)">−</button>
+                  <button type="button" class="nv-icon-btn ${appState.bookmarkById["ch_" + q.targetRow.rowNum] ? "is-bookmarked" : ""}" style="width:24px;height:24px;" data-bmid="ch_${q.targetRow.rowNum}" onclick="toggleCharacterBookmark(event, ${q.targetRow.rowNum})" title="한자 북마크">${appState.bookmarkById["ch_" + q.targetRow.rowNum] ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                   <button type="button" class="nv-icon-btn" style="width:24px;height:24px;font-size:14px;font-weight:700;" data-openroot="${esc(q.targetRow.root)}" data-focuschar="${esc(q.targetRow.simp)}" onclick="openSeriesSheetByRoot(event, this.getAttribute('data-openroot'), '', this.getAttribute('data-focuschar'))" title="해성계 열기">↗</button>
                 </div>
               </div>
@@ -13468,20 +13873,24 @@
       renderCurrentQuizCard();
     }
 
-    /* ----- N x N Matching Render & DOM-Preserving Interaction ----- */
+    /* ----- N x N Matching Render & DOM-Preserving Interaction (with ⇄ Flip & Orphan Decoys) ----- */
     function renderMatchQuizCard(stage, q) {
       const isPyMode = q.subMode === "match_py";
-      const remaining = q.leftCards.filter(c => !c.removed).length;
+      const flipped = Boolean(quizState.matchFlipped);
+      const remainingValid = q.leftCards.filter(c => !c.isOrphan && !c.removed).length;
 
-      if (q.graded || remaining === 0) {
+      if (q.graded || remainingValid === 0) {
         q.graded = true;
         let autoStrokeBudget = 1;
-        const sortedForBudget = q.pairs.some(p => p.hadMistake);
-        const rowsHtml = q.pairs.map((p, pIdx) => {
+        const hasMistakeAny = q.pairs.some(p => p.hadMistake);
+
+        const buildDoneRow = (p, pIdx, isOrphanRow) => {
           const alreadyEx = isExcludedItem(q.excludeBucket, p.itemKey);
           const tradM = String(p.row.display || "").match(/\(([^)]+)\)/);
           const tradTxt = tradM ? `(${tradM[1]})` : "";
-          const shouldAuto = autoStrokeBudget > 0 && (!sortedForBudget || p.hadMistake);
+          const hunumTxt = (p.row.hunum && p.row.hunum !== "-") ? p.row.hunum : "";
+          const charBmOn = Boolean(appState.bookmarkById["ch_" + p.row.rowNum]);
+          const shouldAuto = !isOrphanRow && autoStrokeBudget > 0 && (!hasMistakeAny || p.hadMistake);
           if (shouldAuto) autoStrokeBudget--;
 
           const midHtml = isPyMode
@@ -13490,8 +13899,9 @@
                 <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">
                   ${tradTxt ? `<span class="nv-zh-trad">${esc(tradTxt)}</span>` : ""}
                   <span class="nv-pinyin" style="font-size:14.5px;color:var(--nv-label-primary);">${esc(p.fullPinyin)}</span>
+                  ${hunumTxt ? `<span style="font-size:12px;color:var(--nv-label-secondary);">${esc(hunumTxt)}</span>` : ""}
                 </div>
-                <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(p.row.hunum && p.row.hunum !== "-" ? p.row.hunum : sanitizeMeaningNoRadical(p.row.meaning))}</div>
+                <div style="font-size:12px;color:var(--nv-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(sanitizeMeaningNoRadical(p.row.meaning))}</div>
               </div>
             `
             : `
@@ -13499,30 +13909,44 @@
                 <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">
                   <strong class="nv-zh-simp" style="font-size:16px;">${esc(p.rightText)}</strong>
                   ${p.pinyin ? `<span class="nv-pinyin" style="font-size:12px;color:var(--nv-label-tertiary);">${esc(p.pinyin)}</span>` : ""}
+                  ${hunumTxt ? `<span style="font-size:11.5px;color:var(--nv-label-tertiary);">${esc(hunumTxt)}</span>` : ""}
                 </div>
                 <div style="font-size:12.5px;color:var(--nv-label-secondary);margin-top:2px;line-height:1.35;">${esc(p.leftText)}</div>
               </div>
             `;
 
           const exLbl = isPyMode ? p.row.simp : p.rightText;
+          const rowCls = isOrphanRow ? "is-orphan" : (p.hadMistake ? "had-mistake" : "");
+          const clickAttr = isOrphanRow ? `toggleMatchOrphanDetail(${pIdx})` : `toggleMatchDoneDetail(${pIdx})`;
+          const dataAttr = isOrphanRow ? `data-oidx="${pIdx}"` : `data-pidx="${pIdx}"`;
           return `
-            <div class="nv-quiz-match-done-item ${p.hadMistake ? "had-mistake" : ""} ${p.expanded ? "is-expanded" : ""}" data-pidx="${pIdx}">
-              <div class="nv-quiz-match-done-head" onclick="toggleMatchDoneDetail(${pIdx})">
+            <div class="nv-quiz-match-done-item ${rowCls} ${p.expanded ? "is-expanded" : ""}" ${dataAttr}>
+              <div class="nv-quiz-match-done-head" onclick="${clickAttr}">
                 <div class="nv-stroke-box nv-quiz-stroke-lg ${shouldAuto ? "is-quiz-auto-stroke" : ""}" data-char="${esc(p.row.simp)}" onclick="tapStrokeBox(event, this)">
                   <span class="nv-stroke-glyph nv-zh-simp">${esc(p.row.simp)}</span>
                 </div>
                 ${midHtml}
-                <button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" data-openroot="${esc(p.row.root)}" data-focuschar="${esc(p.row.simp)}" onclick="openSeriesSheetByRoot(event, this.getAttribute('data-openroot'), '', this.getAttribute('data-focuschar'))" title="해성계 열기">↗</button>
+                <div style="display:inline-flex;align-items:center;gap:2px;">
+                  <button type="button" class="nv-icon-btn ${charBmOn ? "is-bookmarked" : ""}" style="width:24px;height:24px;" data-bmid="ch_${p.row.rowNum}" onclick="toggleCharacterBookmark(event, ${p.row.rowNum})" title="한자 북마크">${charBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
+                  <button type="button" class="nv-icon-btn" style="width:24px;height:24px;font-size:14px;font-weight:700;" data-openroot="${esc(p.row.root)}" data-focuschar="${esc(p.row.simp)}" onclick="openSeriesSheetByRoot(event, this.getAttribute('data-openroot'), '', this.getAttribute('data-focuschar'))" title="해성계 열기">↗</button>
+                </div>
                 <button type="button" class="nv-quiz-ex-btn ${alreadyEx ? "is-excluded" : ""}" data-bucket="${esc(q.excludeBucket)}" data-exkey="${esc(p.itemKey)}" data-exlbl="${esc(exLbl)}" onclick="excludeQuizItemFromBtn(event, this)">−</button>
               </div>
               <div class="nv-quiz-match-done-detail">${p.expanded ? buildQuizInlineDetailHtml(p.row) : ""}</div>
             </div>
           `;
-        }).join("");
+        };
+
+        const rowsHtml = q.pairs.map((p, idx) => buildDoneRow(p, idx, false)).join("");
+        const orphans = Array.isArray(q.orphanPairs) ? q.orphanPairs : [];
+        const orphanHtml = orphans.length
+          ? `<div class="nv-quiz-orphan-sec"><div class="nv-quiz-orphan-title">짝 없던 함정 카드 (${orphans.length})</div>${orphans.map((o, idx) => buildDoneRow(o, idx, true)).join("")}</div>`
+          : "";
 
         stage.innerHTML = `
           <div class="nv-quiz-card" id="activeQuizCard">
             <div class="nv-quiz-match-done-list">${rowsHtml}</div>
+            ${orphanHtml}
             <div class="nv-quiz-desktop-next">
               <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="dealNextQuizQuestion(false)">다음 문제 →</button>
             </div>
@@ -13536,26 +13960,32 @@
         return;
       }
 
-      const leftHtml = q.leftCards.filter(c => !c.removed).map(c => {
-        const sel = q.selLeftCid === c.cid ? "is-selected" : "";
-        return `<button type="button" class="nv-quiz-match-card ${isPyMode ? "is-zh" : ""} ${sel}" data-side="L" data-cid="${c.cid}" onclick="tapMatchCard('L', '${c.cid}')"><span class="nv-quiz-match-card-inner">${esc(c.text)}</span></button>`;
+      const renderCol = (cards, side, extraCls) => cards.filter(c => !c.removed).map(c => {
+        const sel = (side === "L" ? q.selLeftCid === c.cid : q.selRightCid === c.cid) ? "is-selected" : "";
+        return `<button type="button" class="nv-quiz-match-card ${extraCls} ${sel}" data-side="${side}" data-cid="${c.cid}" onclick="tapMatchCard('${side}', '${c.cid}')"><span class="nv-quiz-match-card-inner">${esc(c.text)}</span></button>`;
       }).join("");
 
-      const rightHtml = q.rightCards.filter(c => !c.removed).map(c => {
-        const sel = q.selRightCid === c.cid ? "is-selected" : "";
-        return `<button type="button" class="nv-quiz-match-card ${isPyMode ? "is-py" : "is-zh"} ${sel}" data-side="R" data-cid="${c.cid}" onclick="tapMatchCard('R', '${c.cid}')"><span class="nv-quiz-match-card-inner">${esc(c.text)}</span></button>`;
-      }).join("");
+      const colLHtml = renderCol(q.leftCards, "L", isPyMode ? "is-zh" : "");
+      const colRHtml = renderCol(q.rightCards, "R", isPyMode ? "is-py" : "is-zh");
+      const firstColHtml = flipped ? colRHtml : colLHtml;
+      const secondColHtml = flipped ? colLHtml : colRHtml;
 
-      const isTall = remaining > 8;
+      const totalDisplayed = q.leftCards.filter(c => !c.removed).length;
+      const isTall = totalDisplayed > 8;
+      const matchedCount = q.pairs.filter(p => p.matched).length;
+
       stage.innerHTML = `
         <div class="nv-quiz-card" id="activeQuizCard">
           <div class="nv-quiz-card-top">
-            <span id="quizMatchRemainLbl" class="nv-num" style="font-size:12px;font-weight:600;color:var(--nv-label-tertiary);">${remaining}/${q.pairs.length}쌍</span>
-            <button type="button" class="nv-btn-plain nv-btn-sm" onclick="toggleQuizMatchSubMode()">${isPyMode ? "단어↔뜻으로" : "한자↔병음으로"}</button>
+            <span id="quizMatchRemainLbl" class="nv-num" style="font-size:12px;font-weight:600;color:var(--nv-label-tertiary);">맞힌 쌍 ${matchedCount}</span>
+            <div style="display:inline-flex;align-items:center;gap:4px;">
+              <button type="button" class="nv-btn-plain nv-btn-sm" style="font-size:15px;padding:0 6px;" onclick="toggleQuizMatchFlip()" title="좌우 배치 전환" aria-label="좌우 배치 전환">⇄</button>
+              <button type="button" class="nv-btn-plain nv-btn-sm" onclick="toggleQuizMatchSubMode()">${isPyMode ? "단어↔뜻으로" : "한자↔병음으로"}</button>
+            </div>
           </div>
           <div class="nv-quiz-match-grid ${isTall ? "is-tall" : ""}">
-            <div class="nv-quiz-match-col" id="quizMatchColL">${leftHtml}</div>
-            <div class="nv-quiz-match-col" id="quizMatchColR">${rightHtml}</div>
+            <div class="nv-quiz-match-col" id="quizMatchCol1">${firstColHtml}</div>
+            <div class="nv-quiz-match-col" id="quizMatchCol2">${secondColHtml}</div>
           </div>
         </div>
       `;
@@ -13570,9 +14000,21 @@
       if (itemEl) {
         itemEl.classList.toggle("is-expanded", p.expanded);
         const det = itemEl.querySelector(".nv-quiz-match-done-detail");
-        if (det && p.expanded && !det.innerHTML) {
-          det.innerHTML = buildQuizInlineDetailHtml(p.row);
-        }
+        if (det && p.expanded && !det.innerHTML) det.innerHTML = buildQuizInlineDetailHtml(p.row);
+        if (p.expanded) prefetchRowWordsAudio(p.row);
+      }
+    }
+
+    function toggleMatchOrphanDetail(oIdx) {
+      const q = quizState.currentQ;
+      if (!q || !q.orphanPairs || !q.orphanPairs[oIdx]) return;
+      const p = q.orphanPairs[oIdx];
+      p.expanded = !p.expanded;
+      const itemEl = document.querySelector(`#quizStage .nv-quiz-match-done-item[data-oidx="${oIdx}"]`);
+      if (itemEl) {
+        itemEl.classList.toggle("is-expanded", p.expanded);
+        const det = itemEl.querySelector(".nv-quiz-match-done-detail");
+        if (det && p.expanded && !det.innerHTML) det.innerHTML = buildQuizInlineDetailHtml(p.row);
         if (p.expanded) prefetchRowWordsAudio(p.row);
       }
     }
@@ -13605,11 +14047,11 @@
       const cR = q.rightCards.find(c => c.cid === rCid && !c.removed);
       if (!cL || !cR) return;
 
-      const isMatch = (cL.pairId === cR.pairId) || (cL.norm && cR.norm && cL.norm === cR.norm);
+      const isMatch = (!cL.isOrphan && !cR.isOrphan) && ((cL.pairId === cR.pairId) || (cL.norm && cR.norm && cL.norm === cR.norm));
       const lBtn = document.querySelector(`#quizStage .nv-quiz-match-card[data-cid="${lCid}"]`);
       const rBtn = document.querySelector(`#quizStage .nv-quiz-match-card[data-cid="${rCid}"]`);
-      const pairL = q.pairs.find(p => p.id === cL.pairId);
-      const pairR = q.pairs.find(p => p.id === cR.pairId);
+      const pairL = !cL.isOrphan ? q.pairs.find(p => p.id === cL.pairId) : null;
+      const pairR = !cR.isOrphan ? q.pairs.find(p => p.id === cR.pairId) : null;
 
       if (isMatch) {
         cL.removed = true;
@@ -13621,16 +14063,18 @@
         if (lBtn) { lBtn.classList.remove("is-selected"); lBtn.classList.add("is-flash-right"); lBtn.disabled = true; }
         if (rBtn) { rBtn.classList.remove("is-selected"); rBtn.classList.add("is-flash-right"); rBtn.disabled = true; }
 
-        const remNow = q.leftCards.filter(c => !c.removed).length;
+        const remValid = q.leftCards.filter(c => !c.isOrphan && !c.removed).length;
+        const matchedCount = q.pairs.filter(p => p.matched).length;
         const lbl = document.getElementById("quizMatchRemainLbl");
-        if (lbl) lbl.textContent = `${remNow}/${q.pairs.length}쌍`;
+        if (lbl) {
+          lbl.textContent = `맞힌 쌍 ${matchedCount}`;
+        }
 
         setTimeout(() => {
           if (quizState.currentQ !== q) return;
-          if (remNow === 0) {
+          if (remValid === 0) {
             renderCurrentQuizCard();
           } else {
-            // Preserve exact column scrollTop by removing only the 2 matched buttons
             lBtn?.remove();
             rBtn?.remove();
           }
@@ -13646,7 +14090,6 @@
         }, 280);
       }
     }
-
     /* ----- Quiz Gestures: R->L Next Question Swipe + L->R Example Words Audio Swipe ----- */
     let _quizGesturesWired = false;
     function wireQuizGestures() {
@@ -13661,6 +14104,39 @@
       });
       window.addEventListener("scroll", hideQuizWordPopup, { passive: true });
       document.getElementById("workspaceScroll")?.addEventListener("scroll", hideQuizWordPopup, { passive: true });
+
+      // L -> R Swipe on example sentences (All, Input, Quiz — Review tab excluded) for auto audio
+      let exSwipe = null;
+      document.addEventListener("touchstart", e => {
+        if (e.touches.length !== 1) return;
+        if (e.target.closest("#reviewCardBody")) return;
+        const exEl = e.target.closest(".nv-example-preview-row, .nv-recent-ex-text, .nv-quiz-graded-sentence");
+        if (!exEl) return;
+        exSwipe = { el: exEl, sx: e.touches[0].clientX, sy: e.touches[0].clientY, fired: false };
+      }, { passive: true });
+      document.addEventListener("touchmove", e => {
+        if (!exSwipe || exSwipe.fired || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - exSwipe.sx;
+        const dy = e.touches[0].clientY - exSwipe.sy;
+        if (dx >= 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          exSwipe.fired = true;
+          _suppressQuizWordClickUntil = Date.now() + 360;
+          const el = exSwipe.el;
+          const speech = el.getAttribute("data-speech")
+            || el.querySelector("[data-speech]")?.getAttribute("data-speech")
+            || el.textContent
+            || "";
+          const clean = cleanTextForSpeech(speech);
+          if (clean) {
+            el.classList.add("nv-ex-swipe-flash");
+            setTimeout(() => el.classList.remove("nv-ex-swipe-flash"), 260);
+            playSmartSegments([clean], 0, true, null, false);
+          }
+        }
+      }, { passive: true });
+      const clearEx = () => { exSwipe = null; };
+      document.addEventListener("touchend", clearEx, { passive: true });
+      document.addEventListener("touchcancel", clearEx, { passive: true });
 
       // L -> R Swipe on .nv-quiz-words-line for A-B-A-B audio playback
       let wSwipe = null;
