@@ -4218,6 +4218,147 @@
 
 
 
+
+    /* [V34-FE] Series Header Wrap, 병훈음 Circle-Clip Mask, Handwrite Overlay, Random Blur */
+    .nv-series-header { flex-wrap: wrap; gap: 6px 8px; }
+    .nv-py-mask-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      min-height: 36px;
+      justify-content: center;
+    }
+    .nv-py-mask-content {
+      transition: clip-path 280ms var(--nv-ease-spring), opacity 220ms var(--nv-ease-std);
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+    }
+    .nv-py-mask-wrap.is-masked .nv-py-mask-content {
+      clip-path: inset(0 0 0 100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .nv-py-mask-circle-btn {
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 38px;
+      height: 38px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      touch-action: manipulation;
+    }
+    .nv-py-mask-wrap.is-masked .nv-py-mask-circle-btn { display: inline-flex; }
+    .nv-py-mask-circle {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(142, 142, 147, 0.34);
+      clip-path: inset(0 0 0 0);
+      transition: clip-path 280ms var(--nv-ease-spring), opacity 220ms var(--nv-ease-std);
+    }
+    .nv-py-mask-circle-btn.is-revealing .nv-py-mask-circle {
+      clip-path: inset(0 100% 0 0);
+      opacity: 0;
+    }
+    .nv-review-lock-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--nv-bg-grouped-secondary);
+      border: 0.5px solid var(--nv-separator-subtle);
+      margin-bottom: 10px;
+    }
+    .nv-audio-mini { flex-direction: column; border-radius: 22px; padding: 6px 10px; gap: 4px; }
+    .nv-audio-mini-row { display: inline-flex; align-items: center; gap: 4px; }
+    .nv-audio-mini-rand {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      width: 100%;
+      padding: 2px 6px 0;
+    }
+    .nv-audio-mini.is-random-mode .nv-audio-mini-rand { display: flex; }
+    .nv-rand-hanzi-chip {
+      font-family: var(--nv-font-simp);
+      font-size: 17px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 8px;
+      background: var(--nv-fill-quaternary);
+      filter: blur(8px);
+      transition: filter 220ms var(--nv-ease-std), background-color 160ms var(--nv-ease-std);
+      cursor: pointer;
+    }
+    .nv-rand-hanzi-chip.is-revealed { filter: none; background: var(--nv-accent-tint); color: var(--nv-accent); }
+    .nv-rand-gloss-line {
+      font-size: 12px;
+      color: var(--nv-label-secondary);
+      max-width: min(76vw, 340px);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nv-handwrite-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 620;
+      background: rgba(0, 0, 0, 0.56);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      touch-action: none;
+    }
+    .nv-handwrite-backdrop.is-open { display: flex; }
+    .nv-handwrite-card {
+      width: min(calc(100vw - 32px), calc(100dvh - 160px), 440px);
+      background: var(--nv-bg-secondary);
+      border-radius: 20px;
+      border: 0.5px solid var(--nv-separator);
+      box-shadow: var(--nv-shadow-sheet);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      touch-action: none;
+    }
+    .nv-handwrite-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; }
+    .nv-handwrite-stage {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      background: var(--nv-bg-grouped-secondary);
+      border: 1px solid var(--nv-separator);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+    .nv-handwrite-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .nv-quiz-confusable-card {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(255, 149, 0, 0.12);
+      border: 0.5px solid rgba(255, 149, 0, 0.45);
+      font-size: 12px;
+      color: var(--nv-label-primary);
+    }
+
   </style>
 
 </head>
@@ -4335,7 +4476,17 @@
         <span>시트 동기화</span>
       </span>
     </button>
+    <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); startRandomPlayedWordsPlayback()">
+      <span style="display:inline-flex;align-items:center;gap:10px;">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        <span>재생한 단어 랜덤 듣기</span>
+      </span>
+    </button>
     <div class="nv-popover-divider"></div>
+    <button id="menuQuizWrongOnly" class="nv-popover-item nv-quiz-overflow-sec" role="menuitem" onclick="toggleQuizWrongOnly()">
+      <span>오답만 몰아풀기</span>
+      <svg class="nv-ico nv-ico-sm nv-popover-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
     <button class="nv-popover-item" role="menuitem" onclick="toggleOverflowMenu(false); openStarLineageSheet()">
       <span style="display:inline-flex;align-items:center;gap:10px;">
         <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -4746,18 +4897,40 @@
 
   <!-- [V23] Floating Liquid Glass Audio Mini Player -->
   <div id="audioMiniBar" class="nv-audio-mini" role="region" aria-label="음성 미니 플레이어">
-    <button type="button" class="nv-audio-mini-btn" onclick="stepAudioSegment(-1)" title="이전 절" aria-label="이전 절">
-      <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-    </button>
-    <span id="audioMiniSegIdx" class="nv-audio-mini-idx nv-num">1/1</span>
-    <button type="button" class="nv-audio-mini-btn" onclick="stepAudioSegment(1)" title="다음 절" aria-label="다음 절">
-      <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-    </button>
-    <button type="button" id="audioMiniRateBtn" class="nv-audio-mini-btn nv-num" onclick="cycleAudioRate()" title="배속 전환">1.0x</button>
-    <button type="button" id="audioMiniLoopBtn" class="nv-audio-mini-btn" onclick="toggleAudioRepeat()" title="현재 구절 반복" aria-label="반복">
-      <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-    </button>
-    <button type="button" class="nv-audio-mini-btn" onclick="stopSpeech()" title="닫기" aria-label="닫기">✕</button>
+    <div id="audioMiniRandomRow" class="nv-audio-mini-rand">
+      <button type="button" id="randAudioHanziChip" class="nv-rand-hanzi-chip" onclick="toggleRandomAudioReveal(event)">?</button>
+      <div id="randAudioGlossLine" class="nv-rand-gloss-line" style="display:none;"></div>
+    </div>
+    <div class="nv-audio-mini-row">
+      <button type="button" class="nv-audio-mini-btn" onclick="stepAudioSegment(-1)" title="이전 절" aria-label="이전 절">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span id="audioMiniSegIdx" class="nv-audio-mini-idx nv-num">1/1</span>
+      <button type="button" class="nv-audio-mini-btn" onclick="stepAudioSegment(1)" title="다음 절" aria-label="다음 절">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <button type="button" id="audioMiniRateBtn" class="nv-audio-mini-btn nv-num" onclick="cycleAudioRate()" title="배속 전환">1.0x</button>
+      <button type="button" id="audioMiniLoopBtn" class="nv-audio-mini-btn" onclick="toggleAudioRepeat()" title="현재 구절 반복" aria-label="반복">
+        <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+      </button>
+      <button type="button" class="nv-audio-mini-btn" onclick="stopRandomAndSpeech()" title="닫기" aria-label="닫기">✕</button>
+    </div>
+  </div>
+
+  <!-- [V34-FE] Handwrite Quiz Overlay -->
+  <div id="handwriteOverlay" class="nv-handwrite-backdrop" onclick="handleHandwriteBackdropClick(event)">
+    <div class="nv-handwrite-card" onclick="event.stopPropagation()">
+      <div class="nv-handwrite-head">
+        <span id="handwriteTitle" class="nv-zh-simp">직접 쓰기</span>
+        <span id="handwriteStatus" style="font-size:12px;color:var(--nv-accent);">획을 따라 그려보세요</span>
+        <button type="button" class="nv-btn-plain" onclick="closeHandwriteOverlay()">✕</button>
+      </div>
+      <div id="handwriteStage" class="nv-handwrite-stage"></div>
+      <div class="nv-handwrite-foot">
+        <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" onclick="retryHandwriteQuiz()">다시 쓰기</button>
+        <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="closeHandwriteOverlay()">완료</button>
+      </div>
+    </div>
   </div>
 
   <!-- [V23] Selection Floating Speak Button -->
@@ -5393,7 +5566,10 @@
       reviewIndex: 0,
       reviewCurrentQRow: 0,
       reviewShowNotes: false,
+      reviewRevealed: false,
       reviewSelectedChar: "",
+      pyHunumMasked: localStorage.getItem("nv_py_hunum_masked") === "1",
+      pyHunumRevealedRows: new Set(),
       showPass: false,
       strokeAuto: localStorage.getItem("nv_stroke_auto") === "1",
       tileCompact: localStorage.getItem("nv_tile_compact") === "1",
@@ -7577,7 +7753,8 @@
       appState.reviewIndex = Math.max(0, Math.min(idx, list.length - 1));
       const item = list[appState.reviewIndex];
       appState.reviewCurrentQRow = item.qRow;
-      appState.reviewShowNotes = !item.isNoExample && withinAutoExpand(item.transTime);
+      appState.reviewRevealed = Boolean(item.isNoExample || !item.translation);
+      appState.reviewShowNotes = appState.reviewRevealed && !item.isNoExample && withinAutoExpand(item.transTime);
       appState.reviewSelectedChar = "";
       saveReviewOrderState();
       renderReviewPage(true);
@@ -7625,9 +7802,11 @@
       if (appState.reviewIndex < 0) appState.reviewIndex = 0;
       const item = list[appState.reviewIndex];
       if (!keepNotesOpen) {
-        appState.reviewShowNotes = !item.isNoExample && withinAutoExpand(item.transTime);
+        appState.reviewRevealed = Boolean(item.isNoExample || !item.translation);
+        appState.reviewShowNotes = appState.reviewRevealed && !item.isNoExample && withinAutoExpand(item.transTime);
       }
-      if (!appState.reviewSelectedChar && Array.isArray(item.chars) && item.chars.length === 1) {
+      const isLocked = !item.isNoExample && !appState.reviewRevealed;
+      if (!isLocked && !appState.reviewSelectedChar && Array.isArray(item.chars) && item.chars.length === 1) {
         appState.reviewSelectedChar = item.chars[0];
       }
 
@@ -7679,14 +7858,26 @@
         <button class="nv-char-key is-all-key ${appState.reviewSelectedChar === "ALL" ? "is-selected" : ""}" data-rchar="ALL" onclick="pickReviewChar('ALL')">전체</button>
       ` : "");
 
+      const lockHtml = isLocked ? `
+        <div class="nv-review-lock-bar">
+          <div class="nv-translation-line" style="margin:0;flex:1;min-width:0;">${esc(item.translation || "(번역 없음)")}</div>
+          <div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+            <button type="button" class="nv-audio-btn" title="예문 발음 듣기" data-speech="${esc(item.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
+            <button type="button" class="nv-icon-btn" title="원문 및 등록 한자 보기" aria-label="원문 보기" onclick="revealReviewOriginal(event)">
+              <svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+      ` : "";
       body.innerHTML = `
         <div class="nv-progress-track"><div class="nv-progress-fill" style="width:${pct}%;"></div></div>
         <div class="nv-reading-content">
-          <div class="nv-sentence-row">
+          ${lockHtml}
+          <div class="nv-sentence-row" style="${isLocked ? "display:none;" : ""}">
             <div class="nv-sentence-text">${sentenceHtml}</div>
           </div>
-          ${notesHtml}
-          <div class="nv-char-selector">${keysHtml}</div>
+          ${isLocked ? "" : notesHtml}
+          ${isLocked ? "" : `<div class="nv-char-selector">${keysHtml}</div>`}
         </div>
       `;
 
@@ -8371,9 +8562,10 @@
       const splitBtn = isSplit
         ? `<button class="nv-btn-plain nv-btn-sm" style="background:var(--nv-accent-tint);color:var(--nv-accent);" onclick="confirmMergeSplitGroup(event, '${esc(g.root).replace(/'/g, "\\'")}')">분리됨 ${g.splitIndex}/${g.splitCount} · 합치기</button>`
         : dupBtn;
-      const fillAction = g.emptyCount > 0
+      const strokeOrEmpty = g.emptyCount > 0
         ? `<button class="nv-btn-plain" style="color:var(--nv-accent);" onclick="analyzeSeriesGroup('${esc(g.root)}', this)">${SVG_BOLT}<span>미분석 ${g.emptyCount}자</span></button>`
         : `<button type="button" class="nv-btn-plain nv-stroke-hdr-btn ${appState.strokeAuto ? "is-on" : ""}" onclick="toggleStrokeAuto()">획순</button>`;
+      const fillAction = `${strokeOrEmpty}<button type="button" class="nv-btn-plain ${appState.pyHunumMasked ? "is-on" : ""}" onclick="togglePyHunumMask(event)">병훈음</button>`;
 
       return `
         <section class="nv-series-section" data-root="${esc(g.root)}" data-groupkey="${esc(g.groupKey)}">
@@ -8539,9 +8731,9 @@
         return `
           <div class="nv-char-row has-swipe-action ${isTarget ? "is-target" : ""} ${r.isPass ? "is-pass" : ""}" data-rowid="${rowId}" data-rownum="${r.rowNum}" data-root="${esc(g.root)}" data-char="${esc(r.simp)}">
             <div class="nv-char-swipe-actions" aria-hidden="true">
-              <button type="button" class="nv-char-swipe-btn" onclick="triggerCharacterSwipeReanalysis(event, this)">
+              <button type="button" class="nv-char-swipe-btn" onclick="openCharacterEditSheet(event, this)">
                 ${SVG_REFRESH}
-                <span>재분석</span>
+                <span>편집·재분석</span>
               </button>
             </div>
             <div class="nv-char-swipe-track">
@@ -8557,8 +8749,13 @@
                 </div>
 
                 <div class="nv-row-meta-right">
-                  <div class="nv-row-pinyin nv-pinyin">${q ? markText(r.pinyin || "-", q) : esc(r.pinyin || "-")}</div>
-                  ${r.hunum && r.hunum !== "-" ? `<div class="nv-row-hunum">${q ? markText(r.hunum, q) : esc(r.hunum)}</div>` : ""}
+                  ${(() => {
+                    const hasVal = (r.pinyin && r.pinyin !== "-") || (r.hunum && r.hunum !== "-");
+                    const isMasked = hasVal && appState.pyHunumMasked && !appState.pyHunumRevealedRows.has(rowId);
+                    const inner = `<div class="nv-row-pinyin nv-pinyin">${q ? markText(r.pinyin || "-", q) : esc(r.pinyin || "-")}</div>` + (r.hunum && r.hunum !== "-" ? `<div class="nv-row-hunum">${q ? markText(r.hunum, q) : esc(r.hunum)}</div>` : "");
+                    if (!hasVal) return inner;
+                    return `<div class="nv-py-mask-wrap ${isMasked ? "is-masked" : ""}" data-maskrow="${rowId}"><div class="nv-py-mask-content">${inner}</div><button type="button" class="nv-py-mask-circle-btn" aria-label="병훈음 보기" onclick="revealPyHunumRow(event, '${rowId}', this)"><span class="nv-py-mask-circle"></span></button></div>`;
+                  })()}
                   <div style="display:inline-flex;align-items:center;gap:2px;margin-top:3px;">
                     ${hasSubSeries ? `<button type="button" class="nv-icon-btn" style="width:26px;height:26px;font-size:14px;font-weight:700;" onclick="openSeriesSheetByRoot(event, '${esc(r.simp).replace(/'/g, "\\'")}', '${esc(g.root).replace(/'/g, "\\'")}')" title="[${esc(r.simp)}] 하위 해성계 열기" aria-label="하위 해성계 열기">↗</button>` : ""}
                     <button type="button" class="nv-icon-btn nv-char-desktop-reanalyze" onclick="triggerCharacterSwipeReanalysis(event, this)" title="한자 재분석" aria-label="한자 재분석">${SVG_REFRESH}</button>
@@ -8578,7 +8775,7 @@
                           <div class="nv-words-header">
                             <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" onclick="toggleAllWordsMeaning(event, '${rowId}', this)">${wordsTextHtml}</button>
                             <div class="nv-words-tools">
-                              <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" data-speech="${esc(r.words)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
+                              <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" data-words="${esc(r.words)}" data-root="${esc(g.root)}" data-rownum="${r.rowNum}" onclick="handleWordSpeakerClick(event, this)">${SVG_SPEAKER}</button>
                               <button class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="wd_${r.rowNum}" onclick="toggleWordBookmark(event, ${r.rowNum})" title="단어 즐겨찾기">${wordBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                             </div>
                           </div>
@@ -15449,3 +15646,535 @@
   </script>
 </body>
 </html>
+/* [V34-FE] Review Korean-first Reveal & 병훈음 Circle-Clip Mask */
+    function revealReviewOriginal(evt) {
+      if (evt) evt.stopPropagation();
+      appState.reviewRevealed = true;
+      const list = getOrderedQueue();
+      const item = list[appState.reviewIndex];
+      if (item && !item.isNoExample && withinAutoExpand(item.transTime)) {
+        appState.reviewShowNotes = true;
+      }
+      renderReviewPage(true);
+    }
+
+    function togglePyHunumMask(evt) {
+      if (evt) evt.stopPropagation();
+      appState.pyHunumMasked = !appState.pyHunumMasked;
+      try { localStorage.setItem("nv_py_hunum_masked", appState.pyHunumMasked ? "1" : "0"); } catch (e) {}
+      if (appState.pyHunumMasked) appState.pyHunumRevealedRows.clear();
+      renderCurrentPage(true);
+      showBanner(appState.pyHunumMasked ? "병훈음 가리기 켜짐" : "병훈음 가리기 꺼짐");
+    }
+
+    function revealPyHunumRow(evt, rowId, btnEl) {
+      if (evt) evt.stopPropagation();
+      if (btnEl) btnEl.classList.add("is-revealing");
+      appState.pyHunumRevealedRows.add(rowId);
+      setTimeout(() => {
+        document.querySelectorAll(`.nv-py-mask-wrap[data-maskrow="${rowId}"]`).forEach(w => {
+          w.classList.remove("is-masked");
+        });
+      }, 60);
+    }
+
+    /* [V34-FE] Handwrite Quiz Overlay (Long-press on auto-stroke box) */
+    let _hwChar = "";
+    let _hwWriter = null;
+    let _hwMistakes = 0;
+    let _suppressStrokeClickUntil = 0;
+    let _hwBackdropTouchStart = null;
+
+    function openHandwriteOverlay(char) {
+      if (!char || typeof HanziWriter === "undefined") return;
+      _hwChar = char;
+      _hwMistakes = 0;
+      const ov = document.getElementById("handwriteOverlay");
+      const title = document.getElementById("handwriteTitle");
+      const st = document.getElementById("handwriteStatus");
+      const stage = document.getElementById("handwriteStage");
+      if (!ov || !stage) return;
+      if (title) title.textContent = `직접 쓰기 · ${char}`;
+      if (st) st.textContent = "획을 따라 그려보세요";
+      stage.innerHTML = "";
+      if (_hwWriter) { try { _hwWriter.cancelQuiz(); } catch (e) {} _hwWriter = null; }
+      const scope = isSeriesSheetOpen() ? document.getElementById("seriesSheetBody") : document.getElementById("page-" + appState.activeTab);
+      pauseStrokeBoxes(scope);
+      ov.classList.add("is-open");
+      const px = Math.max(200, stage.clientWidth - 12);
+      const styles = getComputedStyle(document.body);
+      _hwWriter = HanziWriter.create(stage, char, {
+        width: px,
+        height: px,
+        padding: 8,
+        showCharacter: false,
+        showOutline: true,
+        strokeColor: styles.getPropertyValue("--nv-stroke-ink").trim() || "#1C1C1E",
+        radicalColor: styles.getPropertyValue("--nv-stroke-radical").trim() || "#C88A00",
+        outlineColor: styles.getPropertyValue("--nv-stroke-outline").trim() || "#D1D1D6",
+        charDataLoader: (c, onComplete, onError) => loadStrokeCharDataOfflineFirst(c, onComplete, (err) => {
+          if (st) st.textContent = "오프라인 획순 데이터 없음";
+          if (onError) onError(err);
+        }),
+        onCorrectStroke: (data) => {
+          if (st) st.textContent = `정확 (${data.strokeNum + 1}/${data.totalStrokes})`;
+        },
+        onMistake: () => {
+          _hwMistakes++;
+          if (st) st.textContent = _hwMistakes >= 2 ? `힌트 표시 중 · 실수 ${_hwMistakes}회` : `획 오류 · 실수 ${_hwMistakes}회`;
+        },
+        onComplete: (summary) => {
+          const errs = (summary && summary.totalMistakes) || _hwMistakes;
+          if (st) st.textContent = errs === 0 ? "완벽합니다!" : `완료 (실수 ${errs}회)`;
+        }
+      });
+      _hwWriter.quiz({ showHintAfterMisses: 2 });
+    }
+
+    function retryHandwriteQuiz() {
+      if (_hwChar) openHandwriteOverlay(_hwChar);
+    }
+
+    function closeHandwriteOverlay() {
+      const ov = document.getElementById("handwriteOverlay");
+      if (ov) ov.classList.remove("is-open");
+      if (_hwWriter) { try { _hwWriter.cancelQuiz(); } catch (e) {} _hwWriter = null; }
+      _hwChar = "";
+    }
+
+    function handleHandwriteBackdropClick(evt) {
+      if (evt.target !== evt.currentTarget) return;
+      if (_hwBackdropTouchStart && evt.target !== _hwBackdropTouchStart) return;
+      closeHandwriteOverlay();
+    }
+
+    document.addEventListener("touchstart", e => {
+      const ov = document.getElementById("handwriteOverlay");
+      if (ov && ov.classList.contains("is-open") && e.target === ov) {
+        _hwBackdropTouchStart = e.target;
+      } else {
+        _hwBackdropTouchStart = null;
+      }
+      if (!appState.strokeAuto) return;
+      const box = e.target.closest(".nv-stroke-box[data-char]");
+      if (!box || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const ch = box.getAttribute("data-char");
+      const timer = setTimeout(() => {
+        _suppressStrokeClickUntil = Date.now() + 500;
+        suppressCharRowClickUntil = Date.now() + 500;
+        openHandwriteOverlay(ch);
+      }, 380);
+      const cancel = (ev) => {
+        if (ev && ev.touches && ev.touches[0]) {
+          if (Math.hypot(ev.touches[0].clientX - t.clientX, ev.touches[0].clientY - t.clientY) < 8) return;
+        }
+        clearTimeout(timer);
+        box.removeEventListener("touchmove", cancel);
+        box.removeEventListener("touchend", cancel);
+        box.removeEventListener("touchcancel", cancel);
+      };
+      box.addEventListener("touchmove", cancel, { passive: true });
+      box.addEventListener("touchend", cancel, { passive: true });
+      box.addEventListener("touchcancel", cancel, { passive: true });
+    }, { passive: true });
+
+    /* [V34-FE] Played Words History + Random Playback + AB-AB Equal Gap Loop */
+    const PLAYED_WORDS_KEY = "nv_played_words_v1";
+    const PLAYED_WORDS_MIGRATED_KEY = "nv_played_words_migrated_v1";
+    const randAudioState = { active: false, queue: [], idx: 0, revealed: false, gapTimer: null, currentEntry: null };
+
+    function loadPlayedWords() {
+      try { const a = JSON.parse(localStorage.getItem(PLAYED_WORDS_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function savePlayedWords(arr) {
+      try { localStorage.setItem(PLAYED_WORDS_KEY, JSON.stringify(arr.slice(0, 400))); } catch (e) {}
+    }
+    function recordPlayedWords(rawWords, root, rowNum) {
+      const words = String(rawWords || "").split(/[，,、/／\s]+/).map(s => cleanTextForSpeech(s)).filter(Boolean);
+      if (!words.length) return;
+      const key = words.join("|");
+      const list = loadPlayedWords().filter(x => x && x.key !== key);
+      list.unshift({ key, words, root: root || "", rowNum: Number(rowNum) || 0, at: Date.now() });
+      savePlayedWords(list);
+    }
+    async function migratePlayedWordsFromCacheOnce() {
+      if (localStorage.getItem(PLAYED_WORDS_MIGRATED_KEY) === "1") return;
+      localStorage.setItem(PLAYED_WORDS_MIGRATED_KEY, "1");
+      if (typeof openTtsCacheDb !== "function") return;
+      const db = await openTtsCacheDb();
+      if (!db) return;
+      const keys = await new Promise(res => {
+        try {
+          const tx = db.transaction("clips", "readonly");
+          const req = tx.objectStore("clips").getAllKeys();
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => res([]);
+        } catch (e) { res([]); }
+      });
+      const existing = loadPlayedWords();
+      const seen = new Set(existing.map(x => x.key));
+      const added = [];
+      for (const k of keys) {
+        const s = String(k || "");
+        const idx = s.indexOf("::abab:");
+        if (idx === -1) continue;
+        const raw = s.slice(idx + 7);
+        const words = raw.split("|").map(w => cleanTextForSpeech(w)).filter(Boolean);
+        if (!words.length) continue;
+        const key = words.join("|");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        added.push({ key, words, root: "", rowNum: 0, at: Date.now() });
+      }
+      if (added.length) savePlayedWords(added.concat(existing));
+    }
+
+    function findWordGlossMeta(entry) {
+      if (!entry) return { py: "", gloss: "" };
+      for (const g of appState.groups) {
+        for (const r of (g.rows || [])) {
+          if (entry.rowNum && r.rowNum === entry.rowNum) {
+            return { py: r.pinyin || "", gloss: r.wordsPinyin || r.meaning || "" };
+          }
+          const wStr = String(r.words || "");
+          if (entry.words.some(w => wStr.includes(w))) {
+            return { py: r.pinyin || "", gloss: r.wordsPinyin || r.meaning || "" };
+          }
+        }
+      }
+      return { py: "", gloss: "" };
+    }
+
+    function stopRandomAndSpeech() {
+      randAudioState.active = false;
+      randAudioState.currentEntry = null;
+      if (randAudioState.gapTimer) { clearTimeout(randAudioState.gapTimer); randAudioState.gapTimer = null; }
+      const bar = document.getElementById("audioMiniBar");
+      if (bar) bar.classList.remove("is-random-mode");
+      stopSpeech();
+    }
+
+    function toggleRandomAudioReveal(evt) {
+      if (evt) evt.stopPropagation();
+      randAudioState.revealed = !randAudioState.revealed;
+      const chip = document.getElementById("randAudioHanziChip");
+      const line = document.getElementById("randAudioGlossLine");
+      if (chip) chip.classList.toggle("is-revealed", randAudioState.revealed);
+      if (line) {
+        if (randAudioState.revealed) {
+          const meta = findWordGlossMeta(randAudioState.currentEntry);
+          line.textContent = [meta.py, meta.gloss].filter(Boolean).join(" · ") || "(뜻 정보 없음)";
+          line.style.display = "block";
+        } else {
+          line.style.display = "none";
+        }
+      }
+    }
+
+    function startRandomPlayedWordsPlayback() {
+      const list = loadPlayedWords();
+      if (!list.length) {
+        showBanner("재생한 예시단어가 없습니다. 해성계에서 예시단어를 먼저 들어보세요.");
+        return;
+      }
+      const shuffled = list.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
+      }
+      randAudioState.active = true;
+      randAudioState.queue = shuffled;
+      randAudioState.idx = 0;
+      playRandomEntryAt(0);
+    }
+
+    function playRandomEntryAt(idx) {
+      if (!randAudioState.active || !randAudioState.queue.length) return;
+      if (randAudioState.gapTimer) { clearTimeout(randAudioState.gapTimer); randAudioState.gapTimer = null; }
+      const i = ((idx % randAudioState.queue.length) + randAudioState.queue.length) % randAudioState.queue.length;
+      randAudioState.idx = i;
+      const entry = randAudioState.queue[i];
+      randAudioState.currentEntry = entry;
+      randAudioState.revealed = false;
+      const bar = document.getElementById("audioMiniBar");
+      const chip = document.getElementById("randAudioHanziChip");
+      const line = document.getElementById("randAudioGlossLine");
+      if (bar) bar.classList.add("is-random-mode");
+      if (chip) { chip.textContent = entry.words.join(" · "); chip.classList.remove("is-revealed"); }
+      if (line) { line.textContent = ""; line.style.display = "none"; }
+      playWordsAbab(entry.words.join("，"), null, { fromRandom: true, entry });
+    }
+
+    function handleWordSpeakerClick(evt, btnEl) {
+      if (evt) evt.stopPropagation();
+      const raw = btnEl ? btnEl.getAttribute("data-words") : "";
+      const root = btnEl ? btnEl.getAttribute("data-root") : "";
+      const rowNum = btnEl ? btnEl.getAttribute("data-rownum") : 0;
+      if (!raw) return;
+      recordPlayedWords(raw, root, rowNum);
+      playWordsAbab(raw, btnEl.closest(".nv-words-panel"));
+    }
+
+    /* [V34-FE] Character Edit / Reanalysis Sheet (Instant open, no forced AI on open) */
+    function openCharacterEditSheet(evt, btnEl) {
+      if (evt) evt.stopPropagation();
+      const row = btnEl ? btnEl.closest(".nv-char-row") : null;
+      if (!row) return;
+      activeCharAction = {
+        rowNum: Number(row.getAttribute("data-rownum")),
+        root: row.getAttribute("data-root") || "",
+        char: row.getAttribute("data-char") || ""
+      };
+      closeCharSwipeRow(row);
+      const grp = appState.groupMap[activeCharAction.root];
+      const rObj = grp && Array.isArray(grp.rows) ? grp.rows.find(x => x.rowNum === activeCharAction.rowNum) : null;
+      renderCharacterEditPanel(activeCharAction, rObj);
+      document.getElementById("reanalysisSheet")?.classList.add("is-open");
+    }
+
+    function renderCharacterEditPanel(target, rObj) {
+      const titleEl = document.getElementById("reanalysisSheetTitle");
+      const bodyEl = document.getElementById("reanalysisResultBody");
+      if (titleEl) titleEl.textContent = `${target.char} 편집 · 재분석 (${target.root})`;
+      if (!bodyEl) return;
+      const py = rObj ? (rObj.pinyin || "") : "";
+      const hunum = rObj ? (rObj.hunum || "") : "";
+      const meaning = rObj ? (rObj.meaning || "") : "";
+      const words = rObj ? (rObj.words || "") : "";
+      const wordsPy = rObj ? (rObj.wordsPinyin || "") : "";
+      bodyEl.innerHTML = `
+        <div class="nv-grouped-list" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="nv-btn nv-btn-filled nv-btn-sm" onclick="submitDirectCharEdit()">직접 수정 저장</button>
+            <button type="button" class="nv-btn nv-btn-tinted nv-btn-sm" onclick="submitReanalyzeCharContent()">내용 다시 분석 (AI)</button>
+            <button type="button" class="nv-btn nv-btn-sm" onclick="runCharacterReanalysis()">성부 소속 재분석 (AI)</button>
+          </div>
+          <label style="font-size:12px;color:var(--nv-label-tertiary);">병음<input id="editCharPinyin" class="nv-auth-input" style="height:36px;margin:4px 0 0;text-align:left;" value="${esc(py)}"></label>
+          <label style="font-size:12px;color:var(--nv-label-tertiary);">훈음<input id="editCharHunum" class="nv-auth-input" style="height:36px;margin:4px 0 0;text-align:left;" value="${esc(hunum)}"></label>
+          <label style="font-size:12px;color:var(--nv-label-tertiary);">뜻/부수 설명<textarea id="editCharMeaning" class="nv-textarea" style="min-height:70px;background:var(--nv-fill-tertiary);border-radius:8px;padding:8px;margin-top:4px;font-size:14px;">${esc(meaning)}</textarea></label>
+          <label style="font-size:12px;color:var(--nv-label-tertiary);">예시단어<input id="editCharWords" class="nv-auth-input nv-zh-simp" style="height:36px;margin:4px 0 0;text-align:left;" value="${esc(words)}"></label>
+          <label style="font-size:12px;color:var(--nv-label-tertiary);">단어뜻·병음<input id="editCharWordsPy" class="nv-auth-input" style="height:36px;margin:4px 0 0;text-align:left;" value="${esc(wordsPy)}"></label>
+        </div>
+      `;
+    }
+
+    function invalidateQuizPackChar(ch) {
+      if (!ch) return;
+      if (typeof _quizPackMem !== "undefined") _quizPackMem.delete(ch);
+      if (typeof openQuizPackDb === "function") {
+        openQuizPackDb().then(db => {
+          if (!db) return;
+          try { db.transaction("packs", "readwrite").objectStore("packs").delete(ch); } catch (e) {}
+        });
+      }
+    }
+
+    function submitDirectCharEdit() {
+      if (!activeCharAction || !activeCharAction.root) return;
+      const fields = {
+        pinyin: (document.getElementById("editCharPinyin")?.value || "").trim(),
+        hunum: (document.getElementById("editCharHunum")?.value || "").trim(),
+        meaning: (document.getElementById("editCharMeaning")?.value || "").trim(),
+        words: (document.getElementById("editCharWords")?.value || "").trim(),
+        wordsPinyin: (document.getElementById("editCharWordsPy")?.value || "").trim()
+      };
+      const t = Object.assign({}, activeCharAction);
+      const rowId = `row_${t.rowNum}`;
+      appState.pyHunumRevealedRows.add(rowId);
+      if (navigator.onLine === false) {
+        const grp = appState.groupMap[t.root];
+        const rObj = grp && Array.isArray(grp.rows) ? grp.rows.find(x => x.rowNum === t.rowNum) : null;
+        if (rObj) {
+          rObj.pinyin = fields.pinyin || "-";
+          rObj.hunum = fields.hunum || "-";
+          rObj.meaning = fields.meaning || "-";
+          rObj.words = fields.words || "-";
+          rObj.wordsPinyin = fields.wordsPinyin || "-";
+        }
+        bgJobMgr.outbox = bgJobMgr.outbox.filter(o => !(o.type === "editCharFields" && o.payload && o.payload.root === t.root && o.payload.char === t.char));
+        enqueueBgJob({ type: "editCharFields", label: `직접 수정 · ${t.char}`, payload: { root: t.root, rowNum: t.rowNum, char: t.char, fields } });
+        invalidateQuizPackChar(t.char);
+        saveOfflineSnapshotFromState();
+        closeReanalysisSheet();
+        renderCurrentPage(true);
+        return;
+      }
+      setBusyState(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          invalidateQuizPackChar(t.char);
+          appState.staleTabs.quiz = true;
+          saveOfflineSnapshotFromState();
+          closeReanalysisSheet();
+          renderCurrentPage(true);
+          showBanner(`${t.char} 수정 내용이 저장되었습니다.`);
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("수정 실패: " + (err && err.message || err));
+        })
+        .webAppEditCharFields(appState.secretKey, t.root, t.rowNum, t.char, fields);
+    }
+
+    function submitReanalyzeCharContent() {
+      if (!activeCharAction || !activeCharAction.root) return;
+      const t = Object.assign({}, activeCharAction);
+      appState.pyHunumRevealedRows.add(`row_${t.rowNum}`);
+      if (navigator.onLine === false) {
+        enqueueBgJob({ type: "reanalyzeCharContent", label: `내용 재분석 · ${t.char}`, payload: { root: t.root, rowNum: t.rowNum, char: t.char } });
+        closeReanalysisSheet();
+        return;
+      }
+      setBusyState(true);
+      showBanner(`${t.char} AI 내용 재분석 중…`);
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusyState(false);
+          if (res) ingestServerPayload(res);
+          invalidateQuizPackChar(t.char);
+          appState.staleTabs.quiz = true;
+          saveOfflineSnapshotFromState();
+          closeReanalysisSheet();
+          renderCurrentPage(true);
+          showBanner(`${t.char} AI 내용 재분석 완료`);
+        })
+        .withFailureHandler(err => {
+          setBusyState(false);
+          showBanner("재분석 실패: " + (err && err.message || err));
+        })
+        .webAppReanalyzeCharContent(appState.secretKey, t.root, t.rowNum, t.char);
+    }
+
+    /* [V34-FE] FSRS-lite + Confusable Pairs + 2-Stage Special Filter */
+    const FSRS_LOCAL_KEY = "nv_fsrs_meta_v1";
+    const CONFUSABLE_LOCAL_KEY = "nv_confusables_v1";
+    let _quizPromptShownAt = 0;
+    let _quizWrongOnly = false;
+    let _quizAfkReset = false;
+    const _specialClassMem = new Map();
+
+    function loadFsrsMeta() { return readJsonLS(FSRS_LOCAL_KEY, {}); }
+    function saveFsrsMeta(m) { writeJsonLS(FSRS_LOCAL_KEY, m); }
+    function loadConfusables() { return readJsonLS(CONFUSABLE_LOCAL_KEY, {}); }
+    function saveConfusables(m) { writeJsonLS(CONFUSABLE_LOCAL_KEY, m); }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        _quizAfkReset = true;
+      } else if (_quizAfkReset) {
+        _quizPromptShownAt = Date.now();
+        _quizAfkReset = false;
+      }
+    });
+
+    function recordFsrsResult(charKey, isRight, confusableChar, axis) {
+      if (!charKey) return;
+      const now = Date.now();
+      const rawMs = _quizPromptShownAt ? (now - _quizPromptShownAt) : 4000;
+      const latMs = Math.max(400, Math.min(25000, rawMs));
+      const meta = loadFsrsMeta();
+      const cur = meta[charKey] || { stability: 1.0, difficulty: 5.0, streak: 0, reps: 0, lapses: 0, avgMs: latMs, nextDueAt: 0 };
+      const speedFactor = latMs < 2200 ? 1.25 : (latMs > 7500 ? 0.8 : 1.0);
+      if (isRight) {
+        cur.streak = (cur.streak || 0) + 1;
+        cur.reps = (cur.reps || 0) + 1;
+        cur.stability = Math.min(90, Math.max(1.0, (cur.stability || 1.0) * (1.6 + cur.streak * 0.45) * speedFactor));
+        cur.difficulty = Math.max(1.0, (cur.difficulty || 5.0) - 0.25);
+        cur.nextDueAt = now + Math.round(cur.stability * 86400000);
+      } else {
+        cur.streak = 0;
+        cur.lapses = (cur.lapses || 0) + 1;
+        cur.stability = Math.max(0.4, (cur.stability || 1.0) * 0.4);
+        cur.difficulty = Math.min(10.0, (cur.difficulty || 5.0) + 0.6);
+        cur.nextDueAt = now + 20 * 60000;
+      }
+      cur.avgMs = Math.round(((cur.avgMs || latMs) * 0.7) + (latMs * 0.3));
+      meta[charKey] = cur;
+      saveFsrsMeta(meta);
+
+      if (confusableChar && confusableChar !== charKey) {
+        const cm = loadConfusables();
+        const pairKey = [charKey, confusableChar].sort().join("|");
+        const entry = cm[pairKey] || { a: charKey, b: confusableChar, count: 0, cleanStreak: 0, axis: axis || "shape", lastWrongAt: 0 };
+        if (!isRight) {
+          entry.count = (entry.count || 0) + 1;
+          entry.cleanStreak = 0;
+          entry.axis = axis || entry.axis;
+          entry.lastWrongAt = now;
+        } else if (entry.count > 0) {
+          entry.cleanStreak = (entry.cleanStreak || 0) + 1;
+          if (entry.cleanStreak >= 3) {
+            entry.count = Math.max(0, entry.count - 1);
+            entry.cleanStreak = 0;
+          }
+        }
+        cm[pairKey] = entry;
+        saveConfusables(cm);
+      }
+    }
+
+    function toggleQuizWrongOnly() {
+      _quizWrongOnly = !_quizWrongOnly;
+      document.getElementById("menuQuizWrongOnly")?.classList.toggle("is-checked", _quizWrongOnly);
+      toggleOverflowMenu(false);
+      quizState.currentQ = null;
+      renderQuizPage();
+    }
+
+    function isHeuristicSpecialCandidate(row) {
+      if (!row) return false;
+      const txt = `${row.meaning || ""} ${row.words || ""}`;
+      return /성씨|인명|지명|국명|약칭|원소|화합물|단위|어기조사|음역|의성어|의태어|斐济|锂|氢|粤|赣|啡|咖/.test(txt);
+    }
+
+    function getSpecialMetaForRow(row) {
+      if (!row || !row.simp) return { specialType: "none", excludedWords: [] };
+      const pk = (typeof _quizPackMem !== "undefined") ? _quizPackMem.get(row.simp) : null;
+      if (pk && pk.specialType) {
+        return { specialType: pk.specialType, excludedWords: Array.isArray(pk.excludedWords) ? pk.excludedWords : [] };
+      }
+      const mem = _specialClassMem.get(row.simp);
+      if (mem) return mem;
+      return { specialType: "none", excludedWords: [] };
+    }
+
+    // Wrap buildDistractorRows to inject Priority 0 confusables & filter strict special chars
+    if (typeof buildDistractorRows === "function") {
+      const _origBuildDistractors = buildDistractorRows;
+      buildDistractorRows = function(targetRow, countNeeded, allPoolRows) {
+        const cm = loadConfusables();
+        const confChars = new Set();
+        Object.keys(cm).forEach(k => {
+          const e = cm[k];
+          if (!e || e.count <= 0) return;
+          if (e.a === targetRow.simp) confChars.add(e.b);
+          else if (e.b === targetRow.simp) confChars.add(e.a);
+        });
+        const out = [];
+        const used = new Set([targetRow.simp]);
+        if (confChars.size) {
+          for (const r of shuffleArr(allPoolRows || [])) {
+            if (out.length >= countNeeded) break;
+            if (!r || !r.simp || used.has(r.simp) || !confChars.has(r.simp)) continue;
+            used.add(r.simp);
+            out.push(r);
+          }
+        }
+        if (out.length < countNeeded) {
+          const rest = _origBuildDistractors(targetRow, countNeeded - out.length, allPoolRows);
+          for (const r of (rest || [])) {
+            if (out.length >= countNeeded) break;
+            if (!r || !r.simp || used.has(r.simp)) continue;
+            used.add(r.simp);
+            out.push(r);
+          }
+        }
+        return out;
+      };
+    }
+
+    // Migrate played words once on load
+    setTimeout(() => { migratePlayedWordsFromCacheOnce(); }, 1500);
