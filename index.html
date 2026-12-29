@@ -4223,7 +4223,8 @@
        [V34] Active Recall (Reverse Review, 병훈음 Circular Mask, Handwriting Quiz),
              2-Tier Random Words Mini Player, Confusable Compare Card
        ========================================================================= */
-    .nv-series-header {
+    .nv-series-header,
+    .nv-series-subbar {
       flex-wrap: wrap !important;
       gap: 4px 6px !important;
     }
@@ -4242,6 +4243,8 @@
       justify-content: center;
       min-height: 36px;
       min-width: 44px;
+      width: 100%;
+      max-width: 100%;
     }
     .nv-py-mask-content {
       display: flex;
@@ -4304,19 +4307,24 @@
       font-weight: 600;
       line-height: 1.6;
       color: var(--nv-label-primary);
+      white-space: pre-wrap;
       word-break: keep-all;
     }
     .nv-rev-eye-btn {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      justify-content: center;
+      width: 32px;
       height: 32px;
-      padding: 0 11px;
+      padding: 0;
       border-radius: 999px;
       background: var(--nv-accent-tint);
       color: var(--nv-accent);
-      font-size: 13px;
-      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .nv-rev-eye-btn.is-open {
+      background: var(--nv-accent);
+      color: var(--nv-accent-contrast);
     }
 
     /* Handwriting Quiz Overlay */
@@ -6630,6 +6638,39 @@
         if (qIt) qIt.explanation = op.explanation;
         if (rIt) rIt.explanation = op.explanation;
       });
+      // 4. Overlay pending extra char edits (editChar, secParent, tradToggle off)
+      const extraList = readJsonLS("nv_offline_extra_ops_v1", []);
+      if (Array.isArray(extraList) && extraList.length) {
+        const findRow = (root, rowNum, ch) => {
+          const chunks = appState.groupsByRoot[root] || (appState.groupMap[root] ? [appState.groupMap[root]] : []);
+          for (const g of chunks) {
+            for (const r of (g.rows || [])) {
+              if ((rowNum && r.rowNum === rowNum) || (ch && r.simp === ch)) return r;
+            }
+          }
+          return null;
+        };
+        extraList.forEach(op => {
+          if (!op) return;
+          if (op.kind === "editChar" && op.fields) {
+            const r = findRow(op.root, op.rowNum, op.char);
+            if (r) {
+              r.pinyin = op.fields.pinyin || "-";
+              r.hunum = op.fields.hunum || "-";
+              r.meaning = op.fields.meaning || "-";
+              r.words = op.fields.words || "-";
+              r.wordsPinyin = op.fields.wordsPinyin || "-";
+              r.isAnalyzed = true;
+            }
+          } else if (op.kind === "secParent") {
+            const r = findRow(op.sourceRoot, op.rowNum, "");
+            if (r) r.secondaryParent = op.newVal || "";
+          } else if (op.kind === "tradToggle" && op.optimisticDisplay) {
+            const r = findRow(op.sourceRoot, op.rowNum, op.char || "");
+            if (r) r.display = op.optimisticDisplay;
+          }
+        });
+      }
     }
 
     function isPermanentOfflineError(msg) {
@@ -7324,6 +7365,12 @@
               document.getElementById("reanalysisSheet")?.classList.add("is-open");
             }
           });
+        } else if (r.type === "reanalyzeContent" && r.result) {
+          if (r.result.character && typeof invalidateQuizPackForChar === "function") {
+            invalidateQuizPackForChar(r.result.character);
+          }
+          appState.staleTabs.quiz = true;
+          showBanner(`${r.label} 완료`);
         } else if (r.type === "register" && r.result) {
           const rr = r.result;
           const parts = [];
@@ -7876,6 +7923,7 @@
     function syncMobileReviewDock() {
       const dock = document.getElementById("mobileReviewDock");
       if (dock) dock.classList.toggle("is-hidden", appState.activeTab !== "review" || appState.queue.length === 0);
+      if (typeof syncAudioMiniPlayer === "function") syncAudioMiniPlayer();
     }
 
     function renderReviewPage(keepNotesOpen) {
@@ -7925,14 +7973,22 @@
       const pct = Math.round(((appState.reviewIndex + 1) / list.length) * 100);
       const bmActive = Boolean(appState.bookmarkById["ex_" + item.qRow]);
 
+      const canHideRevSource = Boolean(!item.isNoExample && item.translation && item.translation.trim());
+      const isRevSpeakingNow = Boolean(typeof ttsState !== "undefined" && ttsState.playing && ttsState.isReviewSentence);
+      const revEyeToggleHtml = canHideRevSource
+        ? `<button type="button" class="nv-rev-eye-btn is-open" title="번역문으로 가리기" aria-label="번역문으로 가리기" onclick="toggleReviewSource(event)"><svg class="nv-ico nv-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>`
+        : "";
       const notesHtml = item.isNoExample ? "" : `
         <div class="nv-reading-toolbar">
-          <button id="reviewNotesToggle" class="nv-btn-plain" onclick="toggleReviewNotes()">
-            ${appState.reviewShowNotes ? SVG_CHEV_UP : SVG_CHEV_DOWN}
-            <span>${appState.reviewShowNotes ? "해설 숨기기" : "해설 보기"}</span>
-          </button>
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            ${revEyeToggleHtml}
+            <button id="reviewNotesToggle" class="nv-btn-plain" onclick="toggleReviewNotes()">
+              ${appState.reviewShowNotes ? SVG_CHEV_UP : SVG_CHEV_DOWN}
+              <span>${appState.reviewShowNotes ? "해설 숨기기" : "해설 보기"}</span>
+            </button>
+          </div>
           <div class="nv-reading-actions-right">
-            <button class="nv-audio-btn" title="예문 발음 듣기" data-speech="${esc(item.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
+            <button class="nv-audio-btn ${isRevSpeakingNow ? "is-playing" : ""}" title="예문 발음 듣기" data-speech="${esc(item.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
             <button class="nv-icon-btn" title="재번역" onclick="retranslateSentence(${item.qRow})">${SVG_REFRESH}</button>
             <button class="nv-icon-btn" style="color:var(--nv-system-red);" title="예문 삭제" onclick="deleteExampleItem(${item.qRow})">${SVG_TRASH}</button>
             <button class="nv-icon-btn ${bmActive ? "is-bookmarked" : ""}" data-bmid="ex_${item.qRow}" title="예문 즐겨찾기" onclick="toggleExampleBookmark(${item.qRow})">${bmActive ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
@@ -8087,10 +8143,12 @@
       const wasReviewed = Boolean(recentMatch && recentMatch.isReviewed);
       const reviewIndexBefore = appState.reviewIndex;
       const selectedCharBefore = appState.reviewSelectedChar;
+      const wasRevealedBefore = Boolean(appState.reviewRevealed);
       const body = document.getElementById("reviewCardBody");
 
       const commit = () => {
         isCompletingReview = false;
+        appState.reviewRevealed = false;
         appState.queue = appState.queue.filter(it => it.qRow !== qRow);
         appState.recent.forEach(it => { if (it.qRow === qRow) it.isReviewed = true; });
         const addedReviewedChars = [];
@@ -8135,6 +8193,7 @@
           wasReviewed,
           reviewIndexBefore,
           selectedCharBefore,
+          wasRevealed: wasRevealedBefore,
           addedReviewedChars,
           addedReviewedExample,
           timer
@@ -8863,7 +8922,7 @@
                           <div class="nv-words-header">
                             <button class="nv-words-trigger ${isWordsOpen ? "is-open" : ""}" onclick="toggleAllWordsMeaning(event, '${rowId}', this)">${wordsTextHtml}</button>
                             <div class="nv-words-tools">
-                              <button class="nv-icon-btn" style="width:26px;height:26px;" title="예시 단어 발음" data-speech="${esc(r.words)}" data-char="${esc(r.simp)}" data-rownum="${r.rowNum}" onclick="tapWordsSpeakerBtn(event, this)">${SVG_SPEAKER}</button>
+                              <button class="nv-audio-btn" style="width:26px;height:26px;" title="예시 단어 발음" data-speech="${esc(r.words)}" data-char="${esc(r.simp)}" data-rownum="${r.rowNum}" onclick="tapWordsSpeakerBtn(event, this)">${SVG_SPEAKER}</button>
                               <button class="nv-icon-btn ${wordBmOn ? "is-bookmarked" : ""}" style="width:26px;height:26px;" data-bmid="wd_${r.rowNum}" onclick="toggleWordBookmark(event, ${r.rowNum})" title="단어 즐겨찾기">${wordBmOn ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                             </div>
                           </div>
@@ -10122,9 +10181,10 @@
     }
 
     function buildIndexDetailHtml(g, rawQ) {
-      const statusText = g.emptyCount > 0
+      const statusLeftInner = g.emptyCount > 0
         ? `<span style="font-size:12px;font-weight:700;color:var(--nv-accent);">미분석 ${g.emptyCount}자</span>`
         : `<button type="button" class="nv-btn-plain nv-stroke-hdr-btn ${appState.strokeAuto ? "is-on" : ""}" onclick="toggleStrokeAuto()">획순</button>`;
+      const statusText = `<div style="display:inline-flex;align-items:center;gap:4px;">${statusLeftInner}<button type="button" class="nv-btn-plain nv-py-hdr-btn ${appState.hidePyHunum ? "is-on" : ""}" onclick="toggleHidePyHunum()">병훈음</button></div>`;
       const dupCount = countGroupDuplicates(g);
       const dupBtn = ((g.splitCount || 1) <= 1 && dupCount > 0)
         ? `<button class="nv-btn-plain" style="color:var(--nv-system-red);" onclick="confirmDedupeGroup(event, '${esc(g.root).replace(/'/g, "\\'")}', ${dupCount})">중복 ${dupCount}자 · 정리</button>`
@@ -10574,6 +10634,33 @@
           timer = null;
           suppressClickUntil = Date.now() + 700;
           try { if (navigator.vibrate) navigator.vibrate(22); } catch (e) {}
+          if (navigator.onLine === false) {
+            const chunks = appState.groupsByRoot[root] || (appState.groupMap[root] ? [appState.groupMap[root]] : []);
+            let rObj = null;
+            for (const g of chunks) {
+              const found = (g.rows || []).find(x => x.rowNum === rowNum || (ch && x.simp === ch));
+              if (found) { rObj = found; break; }
+            }
+            let optimisticDisplay = "";
+            if (rObj && /[（(][^）)]+[）)]/.test(rObj.display || "")) {
+              rObj.display = rObj.simp || ch || rObj.display.replace(/[（(][^）)]+[）)]/g, "").trim();
+              optimisticDisplay = rObj.display;
+              saveOfflineSnapshotFromState();
+              renderCurrentPage(true);
+            }
+            if (typeof enqueueOfflineExtraOp === "function") {
+              enqueueOfflineExtraOp({
+                kind: "tradToggle",
+                sourceRoot: root,
+                rowNum,
+                char: ch,
+                optimisticDisplay,
+                label: `번체 토글 · ${ch || root}`
+              });
+            }
+            showBanner(optimisticDisplay ? `[${ch}] 번체 해제 오프라인 반영 · 착륙 후 동기화` : `[${ch}] 번체 토글 오프라인 대기열 저장`);
+            return;
+          }
           setBusyState(true);
           google.script.run
             .withSuccessHandler(res => {
@@ -11895,6 +11982,7 @@
         { id: "reanalysisSheet", close: closeReanalysisSheet },
         { id: "quizExcludedSheet", close: closeQuizExcludedSheet },
         { id: "quizPackSheet", close: closeQuizPackSheet },
+        { id: "charActionSheet", close: () => closeCharActionSheet() },
         { id: "shortcutsSheet", close: closeShortcutsSheet }
       ];
       sheets.forEach(cfg => {
@@ -12009,7 +12097,7 @@
         openShortcutsSheet();
         return;
       }
-      if (document.querySelector(".nv-sheet-backdrop.is-open, .nv-popover.is-open")) return;
+      if (document.querySelector(".nv-sheet-backdrop.is-open, .nv-popover.is-open, .nv-hw-backdrop.is-open")) return;
       if (appState.activeTab === "quiz") {
         if (e.key === "ArrowRight" || e.key === "Enter") {
           const q = quizState.currentQ;
@@ -12276,7 +12364,8 @@
     function toggleAudioRepeat() {
       ttsState.repeat = !ttsState.repeat;
       syncAudioMiniPlayer();
-      showBanner(ttsState.repeat ? "현재 구절 반복 켜짐" : "반복 꺼짐");
+      const isWordMode = Boolean(window._isWordAudioMode && window._isWordAudioMode());
+      showBanner(ttsState.repeat ? (isWordMode ? "현재 단어 반복 켜짐" : "현재 구절 반복 켜짐") : "반복 꺼짐");
     }
 
     function stepAudioSegment(delta) {
@@ -12480,7 +12569,7 @@
 
     function playSmartSegments(segments, startIdx, singleMode, btnEl, isReviewSentence) {
       unlockIosAudio();
-      stopSpeech();
+      stopSpeech(true);
       const list = (Array.isArray(segments) ? segments : [String(segments || "")]).filter(Boolean);
       if (!list.length) return;
       ttsState.gen++;
@@ -12665,7 +12754,7 @@
       const clean = cleanTextForSpeech(rawText);
       if (!clean) { showBanner("읽을 수 있는 텍스트가 없습니다."); return; }
       if (ttsState.playing && btnEl && btnEl.classList.contains("is-playing")) {
-        stopSpeech();
+        stopSpeech(true);
         return;
       }
       const list = getOrderedQueue();
@@ -13830,6 +13919,7 @@
         const pairs = parseRowWordPairs(r);
         for (const p of pairs) {
           if (!p.word.includes(r.simp) || p.word.length < 2 || !p.gloss) continue;
+          if (typeof isExcludedSpecialWord === "function" && isExcludedSpecialWord(r, p.word)) continue;
           const itemKey = `${r.simp}:${p.word}`;
           if (isExcludedItem("word", itemKey)) continue;
           cands.push({ row: r, pair: p, itemKey, polyseme: isRowPolyseme(r) });
@@ -14118,6 +14208,7 @@
           const validWords = [];
           for (const p of parseRowWordPairs(r)) {
             if (!p.gloss || seenWord.has(p.word)) continue;
+            if (typeof isExcludedSpecialWord === "function" && isExcludedSpecialWord(r, p.word)) continue;
             const itemKey = `${r.simp}:${p.word}`;
             if (isExcludedItem("match_wd", itemKey)) continue;
             seenWord.add(p.word);
@@ -14232,6 +14323,7 @@
         for (const p of parseRowWordPairs(r)) {
           // Only pure Hanzi 2~4 char words (no ellipsis/punctuation patterns)
           if (!/^[\u4E00-\u9FFF\u3400-\u4DBF]{2,4}$/.test(p.word) || !p.pinyin) continue;
+          if (typeof isExcludedSpecialWord === "function" && isExcludedSpecialWord(r, p.word)) continue;
           const itemKey = `${r.simp}:${p.word}`;
           if (isExcludedItem("tone", itemKey)) continue;
           const chars = Array.from(p.word);
@@ -14542,6 +14634,7 @@
       const targets = pool.rows.filter(r => {
         if (COMMON_HANZI.has(r.simp)) return false;
         if (quizState.starOnly && !r.isStar && !appState.reviewedChars.has(r.simp)) return false;
+        if (quizState.wrongOnly && !Object.keys(quizState.stats).some(k => k.endsWith(":" + r.simp) && (quizState.stats[k].wrong || 0) > 0)) return false;
         return r.freqNum >= quizState.freqMin && r.freqNum <= quizState.freqMax;
       });
 
@@ -14808,9 +14901,18 @@
             }
           });
         }
+        const confuseHtml = (q.confusePair && q.confusePair.target && q.confusePair.picked)
+          ? (() => {
+              const tRow = q.confusePair.target;
+              const pRow = q.confusePair.picked;
+              const tClean = extractRadicalsFromMeaning(tRow.meaning || "").cleaned || "-";
+              const pClean = extractRadicalsFromMeaning(pRow.meaning || "").cleaned || "-";
+              return `<div class="nv-quiz-confuse-card"><strong>혼동 대조:</strong> <span class="nv-zh-simp">${esc(tRow.simp)}</span>(${esc(tRow.pinyin || "-")}, ${esc(tClean.slice(0, 18))}) <strong>vs</strong> <span class="nv-zh-simp">${esc(pRow.simp)}</span>(${esc(pRow.pinyin || "-")}, ${esc(pClean.slice(0, 18))})</div>`;
+            })()
+          : "";
         compareHtml = `<div class="nv-quiz-compare-list">` +
           focusOpts.map(({ opt, tone, auto }) => buildCompareCardHtml(opt, tone, q.excludeBucket, auto)).join("") +
-          `</div>`;
+          `</div>${confuseHtml}`;
       }
 
       stage.innerHTML = `
@@ -14964,6 +15066,9 @@
         q.graded = true;
         const isCorrect = q.slots.every(s => s.locked || s.pickedTone === s.correctTone);
         recordQuizResult(q.statKey, isCorrect);
+        if (!isCorrect && q.targetRow && typeof recordToneConfusable === "function") {
+          recordToneConfusable(q.targetRow.simp);
+        }
       }
       renderCurrentQuizCard();
     }
@@ -15237,6 +15342,9 @@
         if (pairL) pairL.hadMistake = true;
         if (pairM) pairM.hadMistake = true;
         if (pairR) pairR.hadMistake = true;
+        if (typeof recordMatchConfusable === "function") {
+          recordMatchConfusable(q.subMode, pairL, pairM, pairR);
+        }
         btns.forEach(b => { b.classList.remove("is-selected"); b.classList.add("is-flash-wrong"); });
         setTimeout(() => {
           btns.forEach(b => b.classList.remove("is-flash-wrong"));
@@ -15512,7 +15620,7 @@
           <div class="nv-quiz-pack-progress"><div class="nv-quiz-pack-fill" style="width:${Math.min(100, Math.max(0, pct))}%;"></div></div>
           <div id="quizPackStatusText" style="font-size:12px;color:var(--nv-label-tertiary);min-height:18px;">${esc(statusMsg || (aiMissing === 0 && strokeMissing === 0 ? "모든 복습 완료 한자가 오프라인 준비 완료되었습니다." : "와이파이 연결 시 미리 저장해 두면 비행기에서도 100% 작동합니다."))}</div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
-            ${_quizPackRunning
+            ${(_quizPackRunning || Boolean(window._audioPackRunning))
               ? `<button type="button" class="nv-btn nv-btn-block" style="color:var(--nv-system-red);" onclick="abortQuizOfflinePack()">중지 (받은 만큼 저장됨)</button>`
               : `
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -15538,7 +15646,7 @@
     }
 
     async function startQuizOfflinePackDownload(limitCount, forceRebuildAi) {
-      if (_quizPackRunning) return;
+      if (_quizPackRunning || Boolean(window._audioPackRunning)) return;
       if (navigator.onLine === false) {
         showBanner("오프라인 상태에서는 팩을 받을 수 없습니다.");
         return;
@@ -15768,7 +15876,7 @@
       };
 
       /* -----------------------------------------------------------------------
-         2. Review Tab Reverse Recall (Korean-first Default + Eye Icon)
+         2. Review Tab Reverse Recall (Korean-first Default + Eye Icon Toggle)
          ----------------------------------------------------------------------- */
       const _origRenderReviewPage = renderReviewPage;
       renderReviewPage = function(keepNotesOpen) {
@@ -15789,6 +15897,7 @@
         if (counter) counter.textContent = `${appState.reviewIndex + 1} / ${list.length}`;
         const pct = Math.round(((appState.reviewIndex + 1) / list.length) * 100);
         const bmActive = Boolean(appState.bookmarkById["ex_" + item.qRow]);
+        const isRevSpeakingNow = Boolean(typeof ttsState !== "undefined" && ttsState.playing && ttsState.isReviewSentence);
 
         if (body) {
           body.innerHTML = `
@@ -15798,11 +15907,11 @@
                 <div class="nv-rev-ko-prompt">${esc(item.translation)}</div>
               </div>
               <div class="nv-reading-toolbar">
-                <button type="button" class="nv-rev-eye-btn" onclick="revealReviewSource(event)">
-                  ${SVG_EYE}<span>원문 보기</span>
+                <button type="button" class="nv-rev-eye-btn" title="원문 보기" aria-label="원문 보기" onclick="toggleReviewSource(event)">
+                  ${SVG_EYE}
                 </button>
                 <div class="nv-reading-actions-right">
-                  <button class="nv-audio-btn" title="예문 발음 듣기" data-speech="${esc(item.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
+                  <button class="nv-audio-btn ${isRevSpeakingNow ? "is-playing" : ""}" title="예문 발음 듣기" data-speech="${esc(item.example)}" onclick="toggleSpeech(event, this.getAttribute('data-speech'), this)">${SVG_SPEAKER}</button>
                   <button class="nv-icon-btn ${bmActive ? "is-bookmarked" : ""}" data-bmid="ex_${item.qRow}" title="예문 즐겨찾기" onclick="toggleExampleBookmark(${item.qRow})">${bmActive ? SVG_BOOKMARK.replace("nv-ico-fill", "nv-ico-fill is-active") : SVG_BOOKMARK}</button>
                 </div>
               </div>
@@ -15815,15 +15924,23 @@
         refreshSeriesStrip();
       };
 
-      window.revealReviewSource = function(evt) {
+      window.toggleReviewSource = function(evt) {
         if (evt) evt.stopPropagation();
-        appState.reviewRevealed = true;
+        appState.reviewRevealed = !appState.reviewRevealed;
         const list = getOrderedQueue();
         const item = list[appState.reviewIndex];
-        if (item) {
-          appState.reviewShowNotes = !item.isNoExample && withinAutoExpand(item.transTime);
+        if (appState.reviewRevealed) {
+          if (item) {
+            appState.reviewShowNotes = !item.isNoExample && withinAutoExpand(item.transTime);
+          }
+          _origRenderReviewPage(true);
+        } else {
+          appState.reviewShowNotes = false;
+          renderReviewPage(false);
         }
-        _origRenderReviewPage(true);
+      };
+      window.revealReviewSource = function(evt) {
+        if (!appState.reviewRevealed) window.toggleReviewSource(evt);
       };
 
       const _origJumpToReviewIndex = jumpToReviewIndex;
@@ -15844,16 +15961,6 @@
         return _origShuffleReviewQueue();
       };
 
-      const _origCompleteReviewItem = completeReviewItem;
-      completeReviewItem = function() {
-        const wasRevealed = Boolean(appState.reviewRevealed);
-        appState.reviewRevealed = false;
-        _origCompleteReviewItem();
-        setTimeout(() => {
-          if (pendingReviewCommit) pendingReviewCommit.wasRevealed = wasRevealed;
-        }, 200);
-      };
-
       const _origUndoCompleteReviewItem = undoCompleteReviewItem;
       undoCompleteReviewItem = function() {
         const prevRev = Boolean(pendingReviewCommit && pendingReviewCommit.wasRevealed);
@@ -15866,7 +15973,7 @@
         const list = getOrderedQueue();
         const item = list[appState.reviewIndex];
         if (item && !item.isNoExample && item.translation && !appState.reviewRevealed) {
-          revealReviewSource();
+          window.toggleReviewSource();
           return;
         }
         return _origToggleReviewNotes();
@@ -15874,9 +15981,16 @@
 
       const _origHandleKeydown = handleKeydown;
       handleKeydown = function(e) {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "textarea" || tag === "input" || tag === "select") {
+          return _origHandleKeydown(e);
+        }
         if (e.key === "Escape") {
           closeHandwritingQuiz();
           closeCharActionSheet();
+        }
+        if (document.querySelector(".nv-sheet-backdrop.is-open, .nv-popover.is-open, .nv-hw-backdrop.is-open")) {
+          return _origHandleKeydown(e);
         }
         if (appState.activeTab === "review" && !appState.reviewRevealed) {
           const list = getOrderedQueue();
@@ -15885,7 +15999,7 @@
             if (/^[0-9]$/.test(e.key)) return;
             if (e.key === " ") {
               e.preventDefault();
-              revealReviewSource();
+              window.toggleReviewSource();
               return;
             }
           }
@@ -15894,7 +16008,7 @@
       };
 
       /* -----------------------------------------------------------------------
-         3. Handwriting Quiz Overlay (HanziWriter.quiz on Long-Press)
+         3. Finger Handwriting Quiz (HanziWriter.quiz) on Long-Press
          ----------------------------------------------------------------------- */
       let _hwWriter = null;
       let _hwChar = "";
@@ -15904,7 +16018,11 @@
 
       window.openHandwritingQuiz = function(ch) {
         const clean = String(ch || "").trim();
-        if (!clean || typeof HanziWriter === "undefined") return;
+        if (!clean) return;
+        if (typeof HanziWriter === "undefined") {
+          showBanner("쓰기 도구를 불러올 수 없습니다 (오프라인 미캐시)");
+          return;
+        }
         _hwChar = clean;
         _hwMistakes = 0;
         const overlay = document.getElementById("strokeQuizOverlay");
@@ -15985,13 +16103,12 @@
       (function wireHandwritingLongPress() {
         let lpTimer = null, sx = 0, sy = 0, targetChar = "";
         const clearLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
-
-        document.addEventListener("touchstart", e => {
-          if (!appState.strokeAuto || e.touches.length !== 1) return;
-          const box = e.target.closest(".nv-stroke-box[data-char]");
+        const startLp = (targetEl, x, y) => {
+          if (!appState.strokeAuto) return;
+          const box = targetEl && targetEl.closest ? targetEl.closest(".nv-stroke-box[data-char]") : null;
           if (!box) return;
-          sx = e.touches[0].clientX;
-          sy = e.touches[0].clientY;
+          sx = x;
+          sy = y;
           targetChar = box.getAttribute("data-char") || "";
           clearLp();
           lpTimer = setTimeout(() => {
@@ -15999,15 +16116,30 @@
             _hwSuppressClickUntil = Date.now() + 450;
             openHandwritingQuiz(targetChar);
           }, 380);
-        }, { passive: true });
+        };
 
+        document.addEventListener("touchstart", e => {
+          if (e.touches.length !== 1) return;
+          startLp(e.target, e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
         document.addEventListener("touchmove", e => {
           if (!lpTimer || e.touches.length !== 1) return;
           if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 8) clearLp();
         }, { passive: true });
-
         document.addEventListener("touchend", clearLp, { passive: true });
         document.addEventListener("touchcancel", clearLp, { passive: true });
+
+        // Desktop mouse long-press support
+        document.addEventListener("mousedown", e => {
+          if (e.button !== 0) return;
+          startLp(e.target, e.clientX, e.clientY);
+        });
+        document.addEventListener("mousemove", e => {
+          if (!lpTimer) return;
+          if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) clearLp();
+        });
+        document.addEventListener("mouseup", clearLp);
+        document.addEventListener("mouseleave", clearLp);
 
         const overlay = document.getElementById("strokeQuizOverlay");
         const hwBox = document.getElementById("strokeQuizBox");
@@ -16035,6 +16167,9 @@
         unblurred: false,
         gapTimer: null,
         activeWordsKey: ""
+      };
+      window._isWordAudioMode = function() {
+        return Boolean(randWordPlayer.active || randWordPlayer.activeWordsKey);
       };
 
       function loadPlayedWordsList() {
@@ -16101,28 +16236,51 @@
       }
 
       function lookupWordEntryMeaning(entry) {
-        if (!entry || !entry.words) return "";
-        const targetSet = new Set(entry.words);
-        for (const g of appState.groups) {
-          for (const r of (g.rows || [])) {
-            if (entry.rowNum && r.rowNum === entry.rowNum && r.wordsPinyin && r.wordsPinyin !== "-") {
-              return r.wordsPinyin;
-            }
-            if (r.words && r.words !== "-") {
-              const rw = String(r.words).split(/[，,、/／\s]+/).map(s => s.trim()).filter(Boolean);
-              if (rw.some(w => targetSet.has(w)) && r.wordsPinyin && r.wordsPinyin !== "-") {
+        if (!entry || !entry.words || !entry.words.length) return "";
+        const targetWords = entry.words;
+        const targetSet = new Set(targetWords);
+        // Priority 1: exact rowNum match
+        if (entry.rowNum) {
+          for (const g of appState.groups) {
+            for (const r of (g.rows || [])) {
+              if (r.rowNum === entry.rowNum && r.wordsPinyin && r.wordsPinyin !== "-") {
                 return r.wordsPinyin;
               }
             }
           }
         }
-        return "(뜻·병음 정보 없음)";
+        // Priority 2: full word-set match (all target words present in row)
+        let partialMatch = "";
+        for (const g of appState.groups) {
+          for (const r of (g.rows || [])) {
+            if (!r.words || r.words === "-" || !r.wordsPinyin || r.wordsPinyin === "-") continue;
+            const rw = String(r.words).split(/[，,、/／\s]+/).map(s => cleanTextForSpeech(s)).filter(Boolean);
+            const rwSet = new Set(rw);
+            if (targetWords.every(w => rwSet.has(w))) return r.wordsPinyin;
+            if (!partialMatch && rw.some(w => targetSet.has(w))) partialMatch = r.wordsPinyin;
+          }
+        }
+        return partialMatch || "(뜻·병음 정보 없음)";
       }
 
       function clearRandWordTimer() {
         if (randWordPlayer.gapTimer) {
           clearTimeout(randWordPlayer.gapTimer);
           randWordPlayer.gapTimer = null;
+        }
+      }
+
+      function stopImmediateAudioEngines() {
+        stopWebAudioSource();
+        if (ttsState.audioEl) {
+          try {
+            ttsState.audioEl.pause();
+            ttsState.audioEl.onended = null;
+            ttsState.audioEl.onerror = null;
+          } catch (e) {}
+        }
+        if ("speechSynthesis" in window) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
         }
       }
 
@@ -16150,18 +16308,58 @@
         if (!randWordPlayer.active) return;
         randWordPlayer.unblurred = !randWordPlayer.unblurred;
         syncRandomWordMiniBar();
+        // If user unblurred right during the 750ms transition pause, cancel jump and keep looping current word
+        if (randWordPlayer.unblurred && randWordPlayer.gapTimer) {
+          clearRandWordTimer();
+          playCurrentRandomWord();
+        }
       };
 
       async function playAbabCore(words, token, shouldLoopFn, onFinishCycle) {
         const cacheKey = "abab:" + words.join("|");
+        const voiceFullKey = getAzureVoice() + "::" + cacheKey;
         const dataUrl = await fetchAzureAudioDataUrl({ mode: "abab", words: words, rate: 1.0 }, cacheKey);
         if (!ttsState.playing || token !== ttsState.gen) return;
+
+        const runFallbackDeviceTts = () => {
+          if (!ttsState.playing || token !== ttsState.gen) return;
+          const seq = words.concat(words);
+          let sIdx = 0;
+          const chosen = localStorage.getItem("nv_tts_voice") || "";
+          const chosenVoice = chosen ? listZhVoices().find(item => item.voiceURI === chosen || item.name === chosen) : null;
+          const speakNextFallback = () => {
+            if (!ttsState.playing || token !== ttsState.gen) return;
+            if (sIdx >= seq.length) {
+              if (shouldLoopFn()) {
+                sIdx = 0;
+                randWordPlayer.gapTimer = setTimeout(speakNextFallback, Math.round(300 / getAudioRate()));
+              } else if (onFinishCycle) {
+                onFinishCycle();
+              } else {
+                stopSpeech(true);
+              }
+              return;
+            }
+            const u = new SpeechSynthesisUtterance(seq[sIdx]);
+            u.lang = "zh-CN";
+            u.rate = Math.max(0.6, Math.min(1.6, getAudioRate() * 0.95));
+            if (chosenVoice) u.voice = chosenVoice;
+            u.onend = () => {
+              if (!ttsState.playing || token !== ttsState.gen) return;
+              sIdx++;
+              randWordPlayer.gapTimer = setTimeout(speakNextFallback, Math.round(300 / getAudioRate()));
+            };
+            u.onerror = () => { if (token === ttsState.gen) stopSpeech(true); };
+            try { window.speechSynthesis.speak(u); } catch (e) { stopSpeech(true); }
+          };
+          speakNextFallback();
+        };
 
         const runOne = async () => {
           if (!ttsState.playing || token !== ttsState.gen) return;
           if (dataUrl) {
             const ctx = getAudioContext();
-            const buf = ctx ? await decodeAndTrimAudioBuffer(dataUrl, cacheKey) : null;
+            const buf = ctx ? await decodeAndTrimAudioBuffer(dataUrl, voiceFullKey) : null;
             if (!ttsState.playing || token !== ttsState.gen) return;
             if (ctx && buf) {
               try {
@@ -16194,7 +16392,12 @@
               const blobUrl = dataUrlToBlobUrl(dataUrl);
               ttsState.currentBlobUrl = blobUrl;
               ttsState.audioEl.pause();
+              ttsState.audioEl.onended = null;
+              ttsState.audioEl.onerror = null;
               ttsState.audioEl.src = blobUrl;
+              ttsState.audioEl.preservesPitch = true;
+              ttsState.audioEl.mozPreservesPitch = true;
+              ttsState.audioEl.webkitPreservesPitch = true;
               ttsState.audioEl.playbackRate = getAudioRate();
               ttsState.audioEl.onended = () => {
                 if (!ttsState.playing || token !== ttsState.gen) return;
@@ -16207,37 +16410,13 @@
                   stopSpeech(true);
                 }
               };
+              ttsState.audioEl.onerror = () => {
+                if (ttsState.playing && token === ttsState.gen) runFallbackDeviceTts();
+              };
               try { await ttsState.audioEl.play(); return; } catch (e) {}
             }
           }
-          // Fallback: device TTS equal-interval A -> B -> A -> B
-          const seq = words.concat(words);
-          let sIdx = 0;
-          const speakNextFallback = () => {
-            if (!ttsState.playing || token !== ttsState.gen) return;
-            if (sIdx >= seq.length) {
-              if (shouldLoopFn()) {
-                sIdx = 0;
-                randWordPlayer.gapTimer = setTimeout(speakNextFallback, Math.round(300 / getAudioRate()));
-              } else if (onFinishCycle) {
-                onFinishCycle();
-              } else {
-                stopSpeech(true);
-              }
-              return;
-            }
-            const u = new SpeechSynthesisUtterance(seq[sIdx]);
-            u.lang = "zh-CN";
-            u.rate = Math.max(0.6, Math.min(1.6, getAudioRate() * 0.95));
-            u.onend = () => {
-              if (!ttsState.playing || token !== ttsState.gen) return;
-              sIdx++;
-              randWordPlayer.gapTimer = setTimeout(speakNextFallback, Math.round(300 / getAudioRate()));
-            };
-            u.onerror = () => { if (token === ttsState.gen) stopSpeech(true); };
-            try { window.speechSynthesis.speak(u); } catch (e) { stopSpeech(true); }
-          };
-          speakNextFallback();
+          runFallbackDeviceTts();
         };
         runOne();
       }
@@ -16250,7 +16429,16 @@
           stopSpeech(true);
           return;
         }
-        recordPlayedWordEntry(words, meta);
+        // Auto-extract char/rowNum metadata on swipe if not explicitly provided
+        const resolvedMeta = Object.assign({}, meta || {});
+        if ((!resolvedMeta.char || !resolvedMeta.rowNum) && panelEl && panelEl.closest) {
+          const charRow = panelEl.closest(".nv-char-row");
+          if (charRow) {
+            if (!resolvedMeta.char) resolvedMeta.char = charRow.getAttribute("data-char") || "";
+            if (!resolvedMeta.rowNum) resolvedMeta.rowNum = Number(charRow.getAttribute("data-rownum")) || 0;
+          }
+        }
+        recordPlayedWordEntry(words, resolvedMeta);
         unlockIosAudio();
         stopSpeech(true);
         if (panelEl) {
@@ -16264,6 +16452,7 @@
         ttsState.activeSegments = [words.join(" · ")];
         ttsState.segIdx = 0;
         ttsState.singleMode = true;
+        if (resolvedMeta.btnEl) resolvedMeta.btnEl.classList.add("is-playing");
         syncAudioMiniPlayer();
         playAbabCore(words, token, () => Boolean(ttsState.repeat), null);
       };
@@ -16275,12 +16464,13 @@
         const ch = btnEl.getAttribute("data-char") || "";
         const rowNum = Number(btnEl.getAttribute("data-rownum")) || 0;
         const panel = btnEl.closest(".nv-words-panel");
-        playWordsAbab(raw, panel, { char: ch, rowNum: rowNum, fromSpeakerBtn: true });
+        playWordsAbab(raw, panel, { char: ch, rowNum: rowNum, fromSpeakerBtn: true, btnEl });
       };
 
       function playCurrentRandomWord() {
         if (!randWordPlayer.active || !randWordPlayer.list.length) return;
         clearRandWordTimer();
+        stopImmediateAudioEngines();
         ttsState.gen++;
         const token = ttsState.gen;
         ttsState.playing = true;
@@ -16291,14 +16481,17 @@
         syncAudioMiniPlayer();
         syncRandomWordMiniBar();
 
-        // Preload next word audio in background
-        const nextIdx = (randWordPlayer.idx + 1) % randWordPlayer.list.length;
-        const nextEntry = randWordPlayer.list[nextIdx];
-        if (nextEntry && nextEntry.words && nextEntry.words.length) {
-          const nk = "abab:" + nextEntry.words.join("|");
-          fetchAzureAudioDataUrl({ mode: "abab", words: nextEntry.words, rate: 1.0 }, nk).then(u => {
-            if (u) decodeAndTrimAudioBuffer(u, nk);
-          }).catch(() => {});
+        // Preload next word audio in background (only if 2+ items)
+        if (randWordPlayer.list.length > 1) {
+          const nextIdx = (randWordPlayer.idx + 1) % randWordPlayer.list.length;
+          const nextEntry = randWordPlayer.list[nextIdx];
+          if (nextEntry && nextEntry.words && nextEntry.words.length) {
+            const nk = "abab:" + nextEntry.words.join("|");
+            const vnk = getAzureVoice() + "::" + nk;
+            fetchAzureAudioDataUrl({ mode: "abab", words: nextEntry.words, rate: 1.0 }, nk).then(u => {
+              if (u) decodeAndTrimAudioBuffer(u, vnk);
+            }).catch(() => {});
+          }
         }
 
         playAbabCore(
@@ -16341,6 +16534,10 @@
           playCurrentRandomWord();
           return;
         }
+        // Single ABAB word playback: do not break into sentence-segment mode
+        if (!randWordPlayer.active && ttsState.singleMode && randWordPlayer.activeWordsKey) {
+          return;
+        }
         return _origStepAudioSegment(delta);
       };
 
@@ -16373,7 +16570,7 @@
         writeJsonLS(OFF_EXTRA_OPS_KEY, arr);
         syncBusyIndicator();
       }
-      function enqueueOfflineExtraOp(op) {
+      window.enqueueOfflineExtraOp = function(op) {
         const list = getOfflineExtraOps();
         if (op.kind === "editChar") {
           const idx = list.findIndex(x => x && x.kind === "editChar" && x.root === op.root && x.char === op.char);
@@ -16382,14 +16579,32 @@
             setOfflineExtraOps(list);
             return;
           }
+        } else if (op.kind === "secParent") {
+          const idx = list.findIndex(x => x && x.kind === "secParent" && x.sourceRoot === op.sourceRoot && x.rowNum === op.rowNum);
+          if (idx !== -1) {
+            list[idx] = Object.assign({}, list[idx], op);
+            setOfflineExtraOps(list);
+            return;
+          }
+        } else if (op.kind === "tradToggle") {
+          const idx = list.findIndex(x => x && x.kind === "tradToggle" && x.sourceRoot === op.sourceRoot && x.rowNum === op.rowNum);
+          if (idx !== -1) {
+            list.splice(idx, 1);
+            setOfflineExtraOps(list);
+            return;
+          }
         }
         list.push(Object.assign({ id: "exop_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6) }, op));
         setOfflineExtraOps(list);
-      }
+      };
 
-      async function invalidateQuizPackForChar(ch) {
+      window.invalidateQuizPackForChar = async function(ch) {
         if (!ch) return;
         _quizPackMem.delete(ch);
+        if (specialAiMap[ch]) {
+          delete specialAiMap[ch];
+          writeJsonLS(SPECIAL_STORAGE_KEY, specialAiMap);
+        }
         try {
           const db = await openOfflineDb();
           if (db) {
@@ -16397,7 +16612,7 @@
             tx.objectStore("quizPack").delete(ch);
           }
         } catch (e) {}
-      }
+      };
 
       function findRowObjInState(root, rowNum, ch) {
         const chunks = appState.groupsByRoot[root] || (appState.groupMap[root] ? [appState.groupMap[root]] : []);
@@ -16634,7 +16849,21 @@
             else if (op.kind === "mergeSplit") await runGasPromise(g => g.webAppMergeSplitGroup(appState.secretKey, op.rootChar));
             setOfflineExtraOps(getOfflineExtraOps().filter(x => x.id !== op.id));
             extraUp++;
-          } catch (e) { break; }
+          } catch (err) {
+            const msg = String((err && err.message) || err || "");
+            if (msg.includes("UNAUTHORIZED")) {
+              localStorage.removeItem("nv_webapp_key");
+              openAuthGate("비밀키가 올바르지 않습니다.");
+              break;
+            }
+            if (isPermanentOfflineError(msg) || /찾을 수 없|변경되었|올바르지 않/i.test(msg)) {
+              setOfflineExtraOps(getOfflineExtraOps().filter(x => x.id !== op.id));
+              offlineSyncMgr.failedOps.unshift({ id: "fail_" + Date.now(), label: op.label || op.kind, error: msg, at: Date.now() });
+              saveOfflineFailedOps();
+              continue;
+            }
+            break;
+          }
         }
         if (res.uploaded + extraUp > 0 && (!opts || opts.syncAfter !== false)) {
           fetchInitData(false, { skipOfflineFlush: true });
@@ -16654,6 +16883,7 @@
       const specialAiMap = readJsonLS(SPECIAL_STORAGE_KEY, {}); // char -> { specialType, excludedWords }
       let _quizQuestionShownAt = Date.now();
       let _lastQuizRoot = "";
+      let _activeQuizAxis = "shape";
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") _quizQuestionShownAt = Date.now();
@@ -16688,7 +16918,7 @@
       function getSpecialInfoForChar(row) {
         if (!row || !row.simp) return { specialType: "none", excludedWords: [] };
         const pk = _quizPackMem.get(row.simp);
-        if (pk && pk.specialType && pk.specialType !== "none") {
+        if (pk && typeof pk.specialType === "string") {
           return { specialType: pk.specialType, excludedWords: pk.excludedWords || [] };
         }
         if (specialAiMap[row.simp]) return specialAiMap[row.simp];
@@ -16698,7 +16928,14 @@
         return { specialType: "none", excludedWords: [] };
       }
 
-      // FSRS getStatWeight override
+      window.isExcludedSpecialWord = function(row, word) {
+        if (!row || !word) return false;
+        const sp = getSpecialInfoForChar(row);
+        if (!sp || !Array.isArray(sp.excludedWords) || !sp.excludedWords.length) return false;
+        return sp.excludedWords.includes(word);
+      };
+
+      // FSRS getStatWeight override (with cross-type weakness transfer & interleaving)
       const _origGetStatWeight = getStatWeight;
       getStatWeight = function(statKey, simpChar) {
         const m = fsrsMeta[statKey];
@@ -16712,6 +16949,15 @@
           if (m.difficulty) w *= (0.8 + m.difficulty * 0.15);
         }
         if (st && st.wrong > 0) w *= (1 + Math.min(2.5, st.wrong * 0.35));
+        // Cross-type weakness transfer: recent miss on another quiz type for same char
+        if (simpChar) {
+          const hasCrossWeak = Object.keys(quizState.stats).some(k => {
+            if (k === statKey || !k.endsWith(":" + simpChar)) return false;
+            const s = quizState.stats[k];
+            return s && s.wrong > 0 && (now - (s.lastAt || 0)) < 14 * 86400000;
+          });
+          if (hasCrossWeak) w *= 1.25;
+        }
         // Interleaving: mildly dampen same phonetic series back-to-back
         const rRoot = appState.charToGroup[simpChar] || "";
         if (rRoot && rRoot === _lastQuizRoot) w *= 0.42;
@@ -16741,25 +16987,33 @@
         writeJsonLS(FSRS_STORAGE_KEY, fsrsMeta);
       };
 
-      // Confusable pairs: Priority 0 in buildDistractorRows
+      // Confusable pairs: Priority 0 in buildDistractorRows (forward + reverse + axis-aware)
       const _origBuildDistractorRows = buildDistractorRows;
       buildDistractorRows = function(targetRow, countNeeded, allPoolRows) {
-        const confChars = [];
-        const prefix = targetRow && targetRow.simp ? `|${targetRow.simp}|` : "";
-        if (prefix) {
+        const confMap = {};
+        const tSimp = targetRow && targetRow.simp ? targetRow.simp : "";
+        if (tSimp) {
           Object.keys(confusableMap).forEach(k => {
-            if (k.includes(prefix) && confusableMap[k] && confusableMap[k].count > 0) {
-              const parts = k.split("|");
-              const other = parts[1] === targetRow.simp ? parts[2] : parts[1];
-              if (other && other !== targetRow.simp) confChars.push({ ch: other, w: confusableMap[k].count });
-            }
+            const entry = confusableMap[k];
+            if (!entry || entry.count <= 0) return;
+            const parts = k.split("|");
+            if (parts.length !== 3) return;
+            const [axis, a, b] = parts;
+            let other = "";
+            if (a === tSimp) other = b;
+            else if (b === tSimp) other = a;
+            if (!other || other === tSimp) return;
+            const axisMult = (axis === _activeQuizAxis) ? 2.0 : 1.0;
+            const dirMult = (a === tSimp) ? 1.2 : 1.0;
+            const score = entry.count * axisMult * dirMult;
+            confMap[other] = (confMap[other] || 0) + score;
           });
-          confChars.sort((a, b) => b.w - a.w);
         }
+        const confChars = Object.keys(confMap).map(ch => ({ ch, w: confMap[ch] })).sort((a, b) => b.w - a.w);
         const base = _origBuildDistractorRows(targetRow, countNeeded, allPoolRows);
         if (!confChars.length) return base;
         const prioritized = [];
-        const used = new Set([targetRow.simp]);
+        const used = new Set([tSimp]);
         for (const c of confChars) {
           if (prioritized.length >= countNeeded) break;
           const found = allPoolRows.find(r => r.simp === c.ch);
@@ -16778,65 +17032,74 @@
         return prioritized;
       };
 
-      // Track confusable pairs on MC tap & show 1-line compare card on re-miss
+      window.recordMatchConfusable = function(subMode, pairL, pairM, pairR) {
+        const axis = (subMode === "match_py" || subMode === "match_tri") ? "pron" : "word";
+        const a = pairL && pairL.row ? pairL.row.simp : "";
+        const b = (pairR && pairR.row && pairR.row.simp !== a)
+          ? pairR.row.simp
+          : (pairM && pairM.row && pairM.row.simp !== a ? pairM.row.simp : "");
+        if (!a || !b || a === b) return;
+        const k = `${axis}|${a}|${b}`;
+        const prev = confusableMap[k] || { count: 0, streak: 0 };
+        confusableMap[k] = { count: prev.count + 1, streak: 0 };
+        writeJsonLS(CONFUSE_STORAGE_KEY, confusableMap);
+      };
+
+      window.recordToneConfusable = function(simpChar) {
+        if (!simpChar) return;
+        const k = `pron|${simpChar}|${simpChar}`;
+        const prev = confusableMap[k] || { count: 0, streak: 0 };
+        confusableMap[k] = { count: prev.count + 1, streak: 0 };
+        writeJsonLS(CONFUSE_STORAGE_KEY, confusableMap);
+      };
+
+      // Track confusable pairs on MC tap & persist q.confusePair for re-render-safe 1-line compare card
       const _origHandleQuizOptionTap = handleQuizOptionTap;
       handleQuizOptionTap = function(idx) {
         const q = quizState.currentQ;
-        const wasGraded = q && q.graded;
-        _origHandleQuizOptionTap(idx);
-        if (!q || wasGraded || !q.graded) return;
-        const picked = q.options && q.options[idx];
-        const target = q.targetRow;
-        if (!picked || !target || !picked.row) return;
-        const axis = q.baseType === "tone" ? "pron" : (q.baseType === "word" ? "word" : "shape");
-        if (picked.row.simp !== target.simp) {
-          const k = `${axis}|${target.simp}|${picked.row.simp}`;
-          const prev = confusableMap[k] || { count: 0, streak: 0 };
-          const wasConfusedBefore = prev.count >= 1;
-          confusableMap[k] = { count: prev.count + 1, streak: 0 };
-          writeJsonLS(CONFUSE_STORAGE_KEY, confusableMap);
-          if (wasConfusedBefore) {
-            const stage = document.getElementById("quizStage");
-            const card = stage && stage.querySelector(".nv-quiz-card");
-            if (card) {
-              const tClean = extractRadicalsFromMeaning(target.meaning || "").cleaned || "-";
-              const pClean = extractRadicalsFromMeaning(picked.row.meaning || "").cleaned || "-";
-              const div = document.createElement("div");
-              div.className = "nv-quiz-confuse-card";
-              div.innerHTML = `<strong>혼동 대조:</strong> <span class="nv-zh-simp">${esc(target.simp)}</span>(${esc(target.pinyin || "-")}, ${esc(tClean.slice(0, 18))}) <strong>vs</strong> <span class="nv-zh-simp">${esc(picked.row.simp)}</span>(${esc(picked.row.pinyin || "-")}, ${esc(pClean.slice(0, 18))})`;
-              card.appendChild(div);
+        const wasGraded = Boolean(q && q.graded);
+        if (q && !wasGraded && q.options && q.options[idx] && q.targetRow && q.options[idx].row) {
+          const picked = q.options[idx];
+          const target = q.targetRow;
+          const axis = q.baseType === "word" ? "word" : "shape";
+          if (picked.row.simp !== target.simp) {
+            const k = `${axis}|${target.simp}|${picked.row.simp}`;
+            const prev = confusableMap[k] || { count: 0, streak: 0 };
+            if (prev.count >= 1) {
+              q.confusePair = { target, picked: picked.row };
             }
-          }
-        } else {
-          // Decay confusable pairs present in options when discriminated correctly
-          (q.options || []).forEach(o => {
-            if (!o.row || o.row.simp === target.simp) return;
-            const k = `${axis}|${target.simp}|${o.row.simp}`;
-            if (confusableMap[k] && confusableMap[k].count > 0) {
-              confusableMap[k].streak = (confusableMap[k].streak || 0) + 1;
-              if (confusableMap[k].streak >= 2) {
-                confusableMap[k].count = Math.max(0, confusableMap[k].count - 1);
-                confusableMap[k].streak = 0;
+            confusableMap[k] = { count: prev.count + 1, streak: 0 };
+            writeJsonLS(CONFUSE_STORAGE_KEY, confusableMap);
+          } else {
+            (q.options || []).forEach(o => {
+              if (!o.row || o.row.simp === target.simp) return;
+              const k = `${axis}|${target.simp}|${o.row.simp}`;
+              if (confusableMap[k] && confusableMap[k].count > 0) {
+                confusableMap[k].streak = (confusableMap[k].streak || 0) + 1;
+                if (confusableMap[k].streak >= 2) {
+                  confusableMap[k].count = Math.max(0, confusableMap[k].count - 1);
+                  confusableMap[k].streak = 0;
+                }
+                writeJsonLS(CONFUSE_STORAGE_KEY, confusableMap);
               }
-              writeJsonLS(CONFUSE_STORAGE_KEY, confusableMap);
-            }
-          });
+            });
+          }
         }
+        return _origHandleQuizOptionTap(idx);
       };
 
-      // Filter targets for wrongOnly + 2-stage special chars in dealNextQuizQuestion
+      // Filter targets for wrongOnly empty guard + update timing/interleaving state
       const _origDealNextQuizQuestion = dealNextQuizQuestion;
       dealNextQuizQuestion = function(isReplace) {
         _quizQuestionShownAt = Date.now();
         if (quizState.currentQ && quizState.currentQ.targetRow) {
           _lastQuizRoot = quizState.currentQ.targetRow.root || "";
         }
-        const _origFilter = Array.prototype.filter;
-        // Inject wrongOnly empty guard
         if (quizState.wrongOnly) {
           const pool = getReviewedSeriesPool();
           const hasAnyWrong = pool.rows.some(r => {
             if (COMMON_HANZI.has(r.simp)) return false;
+            if (quizState.starOnly && !r.isStar && !appState.reviewedChars.has(r.simp)) return false;
             if (r.freqNum < quizState.freqMin || r.freqNum > quizState.freqMax) return false;
             return Object.keys(quizState.stats).some(k => k.endsWith(":" + r.simp) && (quizState.stats[k].wrong || 0) > 0);
           });
@@ -16852,30 +17115,45 @@
         _origDealNextQuizQuestion(isReplace);
       };
 
-      // Skip strict/standalone_only/excludedWords in generators
+      // 2-stage special char filtering across ALL quiz generators + set active axis
+      const _origGenSentence = generateSentenceQuestion;
+      generateSentenceQuestion = function(targets, allPoolRows, N) {
+        _activeQuizAxis = "shape";
+        const filtered = targets.filter(r => getSpecialInfoForChar(r).specialType !== "strict");
+        return _origGenSentence(filtered.length ? filtered : targets, allPoolRows, N);
+      };
+      const _origGenMatch = generateMatchQuestion;
+      generateMatchQuestion = function(targets, allPoolRows, N) {
+        const sub = quizState.matchSubMode;
+        const isStandaloneSub = (sub === "match_tri" || sub === "match_py");
+        _activeQuizAxis = isStandaloneSub ? "pron" : "word";
+        const filtered = targets.filter(r => {
+          const sp = getSpecialInfoForChar(r).specialType;
+          return isStandaloneSub ? (sp === "none") : (sp !== "strict");
+        });
+        return _origGenMatch(filtered.length ? filtered : targets, allPoolRows, N);
+      };
       const _origGenMeaning = generateMeaningQuestion;
       generateMeaningQuestion = function(targets, allPoolRows, N) {
-        const filtered = targets.filter(r => {
-          const sp = getSpecialInfoForChar(r);
-          return sp.specialType === "none";
-        });
+        _activeQuizAxis = "shape";
+        const filtered = targets.filter(r => getSpecialInfoForChar(r).specialType === "none");
         return _origGenMeaning(filtered.length ? filtered : targets, allPoolRows, N);
       };
       const _origGenCharToMeaning = generateCharToMeaningQuestion;
       generateCharToMeaningQuestion = function(targets, allPoolRows, N) {
-        const filtered = targets.filter(r => {
-          const sp = getSpecialInfoForChar(r);
-          return sp.specialType === "none";
-        });
+        _activeQuizAxis = "shape";
+        const filtered = targets.filter(r => getSpecialInfoForChar(r).specialType === "none");
         return _origGenCharToMeaning(filtered.length ? filtered : targets, allPoolRows, N);
       };
       const _origGenWord = generateWordQuestion;
       generateWordQuestion = function(targets, allPoolRows, N) {
+        _activeQuizAxis = "word";
         const filtered = targets.filter(r => getSpecialInfoForChar(r).specialType !== "strict");
         return _origGenWord(filtered.length ? filtered : targets, allPoolRows, N);
       };
       const _origGenTone = generateToneQuestion;
       generateToneQuestion = function(targets) {
+        _activeQuizAxis = "pron";
         const filtered = targets.filter(r => getSpecialInfoForChar(r).specialType !== "strict");
         return _origGenTone(filtered.length ? filtered : targets);
       };
@@ -16883,7 +17161,24 @@
       /* -----------------------------------------------------------------------
          7. Offline Pack Sheet: Separate [AI 팩 · 특수 한자 판별] & [기내 음성 캐시]
          ----------------------------------------------------------------------- */
-      let _audioPackRunning = false;
+      window._audioPackRunning = false;
+
+      function getSpecialClassifyPendingChars() {
+        const targetChars = new Set(getOfflinePackTargetChars());
+        const out = [];
+        const seen = new Set();
+        for (const g of appState.groups) {
+          for (const r of (g.rows || [])) {
+            if (!r || !r.simp || !targetChars.has(r.simp) || seen.has(r.simp)) continue;
+            seen.add(r.simp);
+            const pk = _quizPackMem.get(r.simp);
+            if (pk && typeof pk.specialType === "string") continue;
+            if (specialAiMap[r.simp]) continue;
+            if (isMechanicalSpecialCandidate(r)) out.push(r.simp);
+          }
+        }
+        return out;
+      }
 
       const _origRenderQuizPackSheet = renderQuizPackSheet;
       renderQuizPackSheet = function(statusMsg, progressPct) {
@@ -16894,11 +17189,12 @@
         extraCard.className = "nv-grouped-list";
         extraCard.style.padding = "14px";
         extraCard.style.marginTop = "12px";
-        const busyAny = Boolean(_quizPackRunning || _audioPackRunning);
+        const busyAny = Boolean(_quizPackRunning || window._audioPackRunning);
+        const spPending = getSpecialClassifyPendingChars().length;
         extraCard.innerHTML = `
           <div style="font-size:14px;font-weight:700;margin-bottom:6px;">특수 한자 2차 AI 판별 · 기내 원어민 음성 캐시</div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-            <button type="button" class="nv-btn nv-btn-tinted nv-btn-block" ${busyAny ? "disabled" : ""} onclick="runSpecialCharsAiClassify()">특수 한자 2차 AI 판별 실행</button>
+            <button type="button" class="nv-btn nv-btn-tinted nv-btn-block" ${(busyAny || spPending === 0) ? "disabled" : ""} onclick="runSpecialCharsAiClassify()">특수 한자 2차 AI 판별 실행 (미판별 ${spPending}자)</button>
             <button type="button" class="nv-btn nv-btn-filled nv-btn-block" ${busyAny ? "disabled" : ""} onclick="startInFlightAudioCache()">복습 대기열 원어민 음성 미리 받기</button>
           </div>
         `;
@@ -16906,69 +17202,138 @@
       };
 
       window.runSpecialCharsAiClassify = async function() {
+        if (_quizPackRunning || window._audioPackRunning) return;
         if (navigator.onLine === false) { showBanner("오프라인에서는 AI 판별을 실행할 수 없습니다."); return; }
-        const pool = getReviewedSeriesPool();
-        const cands = pool.rows.filter(r => isMechanicalSpecialCandidate(r) && !specialAiMap[r.simp]).map(r => r.simp);
+        const cands = getSpecialClassifyPendingChars();
         if (!cands.length) { showBanner("새로 판별할 특수 한자 후보가 없습니다."); return; }
-        _audioPackRunning = true;
-        renderQuizPackSheet(`특수 한자 후보 ${cands.length}자 AI 판별 중…`, 50);
+        window._audioPackRunning = true;
+        _quizPackAbort = false;
+        let done = 0;
+        let finalMsg = "";
+        let finalPct = 100;
+        let wakeLock = null;
+        renderQuizPackSheet(`특수 한자 후보 ${cands.length}자 AI 판별 중…`, 0);
         try {
+          if (navigator.wakeLock && navigator.wakeLock.request) {
+            wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+          }
           for (let i = 0; i < cands.length; i += 30) {
+            if (_quizPackAbort) break;
             const batch = cands.slice(i, i + 30);
             const res = await runGasPromise(g => g.webAppClassifySpecialChars(appState.secretKey, batch));
             if (res && res.results) {
               Object.assign(specialAiMap, res.results);
               writeJsonLS(SPECIAL_STORAGE_KEY, specialAiMap);
             }
+            done += batch.length;
+            finalPct = Math.round((done / cands.length) * 100);
+            renderQuizPackSheet(`특수 한자 AI 판별 중… (${done}/${cands.length}자)`, finalPct);
           }
-          showBanner(`특수 한자 ${cands.length}자 AI 판별 완료`);
+          if (_quizPackAbort) {
+            finalMsg = `중지되었습니다. 판별된 ${done}자는 저장되었습니다.`;
+            showBanner("특수 한자 판별 중간 저장 완료");
+          } else {
+            finalMsg = `특수 한자 ${cands.length}자 AI 판별이 완료되었습니다.`;
+            finalPct = 100;
+            showBanner(`특수 한자 ${cands.length}자 AI 판별 완료`);
+          }
         } catch (err) {
-          showBanner("특수 한자 판별 오류: " + (err && err.message || err));
+          finalMsg = "특수 한자 판별 오류: " + (err && err.message || err);
+          showBanner(finalMsg);
         } finally {
-          _audioPackRunning = false;
-          renderQuizPackSheet("특수 한자 AI 판별이 완료되었습니다.", 100);
+          window._audioPackRunning = false;
+          if (wakeLock && wakeLock.release) wakeLock.release().catch(() => {});
+          renderQuizPackSheet(finalMsg, finalPct);
         }
       };
 
       window.startInFlightAudioCache = async function() {
+        if (_quizPackRunning || window._audioPackRunning) return;
         if (navigator.onLine === false) { showBanner("오프라인에서는 음성을 미리 받을 수 없습니다."); return; }
         const qList = getOrderedQueue();
         const tasks = [];
+        const seenKeys = new Set();
+        const queueCharSet = new Set();
         qList.forEach(it => {
+          if (Array.isArray(it.chars)) it.chars.forEach(c => queueCharSet.add(c));
           if (!it.isNoExample && it.example) {
-            getExampleSegments(it).forEach(seg => tasks.push({ mode: "text", text: seg, key: "seg:" + seg }));
+            getExampleSegments(it).forEach(seg => {
+              const cleanSeg = cleanTextForSpeech(seg);
+              if (!cleanSeg) return;
+              const k = "seg:" + cleanSeg;
+              if (seenKeys.has(k)) return;
+              seenKeys.add(k);
+              tasks.push({ payload: { text: cleanSeg, rate: 1.0 }, key: k });
+            });
           }
         });
-        if (!tasks.length) { showBanner("복습 대기열에 캐시할 예문이 없습니다."); return; }
-        _audioPackRunning = true;
+        // Also cache ABAB example word audio for target chars in the review queue
+        if (queueCharSet.size) {
+          for (const g of appState.groups) {
+            for (const r of (g.rows || [])) {
+              if (!r || !r.words || r.words === "-" || !r.simp) continue;
+              if (!queueCharSet.has(r.simp) && !(Array.isArray(r.chars) && r.chars.some(c => queueCharSet.has(c)))) continue;
+              const words = String(r.words).split(/[，,、/／\s]+/).map(s => cleanTextForSpeech(s)).filter(Boolean);
+              if (!words.length) continue;
+              const k = "abab:" + words.join("|");
+              if (seenKeys.has(k)) continue;
+              seenKeys.add(k);
+              tasks.push({ payload: { mode: "abab", words: words, rate: 1.0 }, key: k });
+            }
+          }
+        }
+        if (!tasks.length) { showBanner("복습 대기열에 캐시할 음성이 없습니다."); return; }
+        window._audioPackRunning = true;
+        _quizPackAbort = false;
         let done = 0;
+        let finalMsg = "";
+        let finalPct = 0;
+        let wakeLock = null;
+        const voice = getAzureVoice();
         renderQuizPackSheet(`기내 음성 캐시 준비 중 (0/${tasks.length})…`, 0);
         try {
+          if (navigator.wakeLock && navigator.wakeLock.request) {
+            wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+          }
+          let noKeyStopped = false;
           for (const t of tasks) {
-            const existing = await getCachedAudio(getSelectedAzureVoice() + "::" + t.key);
+            if (_quizPackAbort) break;
+            const fullKey = voice + "::" + t.key;
+            const existing = await getCachedAudio(fullKey);
             if (!existing) {
-              const res = await runGasPromise(g => g.webAppSynthesizeSpeech(appState.secretKey, {
-                text: t.text,
-                voice: getSelectedAzureVoice(),
-                rate: 1.0
-              }));
+              const reqPayload = Object.assign({}, t.payload, { voice });
+              const res = await runGasPromise(g => g.webAppSynthesizeSpeech(appState.secretKey, reqPayload));
               if (res && res.reason === "NO_AZURE_KEY") {
-                showBanner("Azure 음성 키가 설정되어 있지 않아 중단했습니다.");
+                noKeyStopped = true;
+                finalMsg = "Azure 음성 키가 설정되어 있지 않아 중단했습니다.";
+                showBanner(finalMsg);
                 break;
               }
               if (res && res.available && res.audioBase64) {
-                await putCachedAudio(getSelectedAzureVoice() + "::" + t.key, `data:${res.mime || "audio/mpeg"};base64,${res.audioBase64}`);
+                await putCachedAudio(fullKey, `data:${res.mime || "audio/mpeg"};base64,${res.audioBase64}`);
               }
             }
             done++;
-            renderQuizPackSheet(`기내 음성 캐시 중 (${done}/${tasks.length})…`, Math.round((done / tasks.length) * 100));
+            finalPct = Math.round((done / tasks.length) * 100);
+            renderQuizPackSheet(`기내 음성 캐시 중 (${done}/${tasks.length})…`, finalPct);
           }
-          if (done > 0) showBanner(`복습 대기열 음성 ${done}건 캐시 완료`);
+          if (!noKeyStopped) {
+            if (_quizPackAbort) {
+              finalMsg = `중지되었습니다. 받은 음성 ${done}건은 저장되었습니다.`;
+              showBanner("기내 음성 중간 저장 완료");
+            } else {
+              finalMsg = `기내 음성 캐시 완료 (${done}/${tasks.length}건)`;
+              finalPct = 100;
+              if (done > 0) showBanner(`복습 대기열 음성 ${done}건 캐시 완료`);
+            }
+          }
         } catch (err) {
-          showBanner("음성 캐시 오류: " + (err && err.message || err));
+          finalMsg = "음성 캐시 오류: " + (err && err.message || err);
+          showBanner(finalMsg);
         } finally {
-          _audioPackRunning = false;
-          renderQuizPackSheet(`기내 음성 캐시 완료 (${done}/${tasks.length})`, 100);
+          window._audioPackRunning = false;
+          if (wakeLock && wakeLock.release) wakeLock.release().catch(() => {});
+          renderQuizPackSheet(finalMsg, finalPct);
         }
       };
 
